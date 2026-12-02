@@ -16,7 +16,11 @@ export default tseslint.config(
     // Node build/test scripts run outside the browser lint profile.
     files: ['scripts/**/*.mjs', 'scripts/**/*.js'],
     languageOptions: {
-      globals: { console: 'readonly', process: 'readonly' },
+      globals: {
+        console: 'readonly',
+        process: 'readonly',
+        queueMicrotask: 'readonly',
+      },
     },
   },
 );

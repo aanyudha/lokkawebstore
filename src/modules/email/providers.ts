@@ -184,6 +184,7 @@ export class SmtpEmailProvider implements EmailProvider {
         { ...this.endpoint, ...details, deliveryStage, messageId },
         'Customer verification email submission failed',
       );
+      // eslint-disable-next-line preserve-caught-error -- SMTP errors may carry credentials or raw replies.
       throw new Error('SMTP submission failed');
     }
     const recipient = envelopeAddress(to);
