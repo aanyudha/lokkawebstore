@@ -1,3 +1,7 @@
+import {
+  FakeEmailProvider,
+  submitBrowserCode,
+} from '../helpers/customer-email-fixture.js';
 import { test, expect, chromium } from '@playwright/test';
 import { createServer, request as httpRequest } from 'node:http';
 import { randomUUID } from 'node:crypto';
@@ -10,6 +14,7 @@ test('storefront categories and authenticated customer identity stay consistent 
   const f = await storefrontNavigationFixture();
   const base = 'http://192.168.1.122:3000',
     marker = randomUUID();
+  const mail = new FakeEmailProvider();
   const app = await buildApp(
     readEnv({
       ...process.env,
@@ -19,7 +24,11 @@ test('storefront categories and authenticated customer identity stay consistent 
       APP_URL: base,
       PORT: '3047',
     }),
-    { database: { ...f.database, close: async () => {} }, logger: false },
+    {
+      database: { ...f.database, close: async () => {} },
+      emailProvider: mail,
+      logger: false,
+    },
   );
   const proxy = createServer((request, response) => {
     const url = new URL(request.url!);
@@ -111,6 +120,7 @@ test('storefront categories and authenticated customer identity stay consistent 
       .getByLabel('Password', { exact: true })
       .fill('temporary-customer-password');
     await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await submitBrowserCode(page, mail);
     await expect(page).toHaveURL(base + '/account');
     await go('/');
     await expect(account).toHaveText('Diego');

@@ -18,6 +18,8 @@ import { registerCatalog } from './modules/catalog/routes.js';
 import { registerAdmin } from './modules/admin/routes.js';
 import { renderAdminError } from './modules/admin/presentation.js';
 import { registerCustomer } from './modules/customer/routes.js';
+import { createEmailProvider } from './modules/email/providers.js';
+import { EmailService, type EmailProvider } from './modules/email/service.js';
 import { registerCart } from './modules/cart/routes.js';
 import { DokuProvider } from './modules/payments/doku-provider.js';
 import { LocalPaymentProvider } from './modules/payments/local-provider.js';
@@ -44,6 +46,7 @@ export async function buildApp(
     logger?: boolean;
     paymentFetch?: typeof fetch;
     shippingFetch?: typeof fetch;
+    emailProvider?: EmailProvider;
   } = {},
 ) {
   const app = Fastify({
@@ -208,6 +211,11 @@ export async function buildApp(
         )
         .sendFile('lokka-logo.webp', resolve('public/images/brand')),
     );
+    app.get('/favicon.png', async (_request, reply) =>
+      reply
+        .header('Cache-Control', 'public, max-age=86400')
+        .sendFile('favicon.png', resolve('public/favicon')),
+    );
     // ─── HTML cache headers ───
     app.addHook('onSend', async (_request, reply) => {
       const contentType = reply.getHeader('content-type');
@@ -323,7 +331,16 @@ export async function buildApp(
         ? createPaymentService(database.db, provider)
         : undefined;
     if (env.doku && payments) await registerPaymentNotifications(app, payments);
-    if (database.db) await registerCustomer(app, database.db, env);
+    if (database.db) {
+      const emailProvider =
+        options.emailProvider ?? createEmailProvider(env.email, env.nodeEnv);
+      await registerCustomer(
+        app,
+        database.db,
+        env,
+        new EmailService(emailProvider),
+      );
+    }
     if (database.db)
       await registerCart(
         app,

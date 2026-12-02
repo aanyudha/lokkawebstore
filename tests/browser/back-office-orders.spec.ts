@@ -6,6 +6,7 @@ import {
   backOfficeOrdersFixture,
 } from '../helpers/back-office-orders-fixture.js';
 import { historyBase } from '../helpers/order-history-fixture.js';
+import { submitBrowserCode } from '../helpers/customer-email-fixture.js';
 
 test('staff review and dispatch a webstore order which the customer tracks through delivery', async ({
   page,
@@ -107,6 +108,7 @@ test('staff review and dispatch a webstore order which the customer tracks throu
     await customer
       .getByRole('button', { name: 'Sign in', exact: true })
       .click();
+    await submitBrowserCode(customer, fixture.mail);
     await customer
       .getByLabel('Order status', { exact: true })
       .selectOption('shipped');

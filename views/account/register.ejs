@@ -28,6 +28,7 @@
         aria-describedby="<%= error ? 'form-error' : '' %>"
       >
         <input type="hidden" name="csrf" value="<%= loginCsrf %>" />
+        <input type="hidden" name="returnTo" value="<%= values.returnTo || '' %>" />
         <div class="account-field">
           <label for="register-name"><%= accountT('account.field.name') %></label>
           <input
@@ -112,7 +113,7 @@
       </form>
       <p class="account-alt">
         <%= accountT('account.register.haveAccount') %>
-        <a href="<%= accountRoutes.login %>"><%= accountT('account.register.signIn') %></a>
+        <a href="<%= accountRoutes.login + (values.returnTo ? '?returnTo=' + encodeURIComponent(values.returnTo) : '') %>"><%= accountT('account.register.signIn') %></a>
       </p>
     </section>
   </div>

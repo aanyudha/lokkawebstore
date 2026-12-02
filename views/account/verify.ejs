@@ -1,0 +1,36 @@
+<main id="main" class="account">
+  <div class="account-shell">
+    <section class="account-aside">
+      <img src="/images/brand/lokka-logo.webp" alt="LOKKA" width="140" height="70" class="account-logo" />
+      <h1 class="account-heading"><%= t(page === 'verifyEmail' ? 'account.verify.emailTitle' : 'account.verify.loginTitle') %></h1>
+      <% if (canVerify && message !== 'deliveryFailed') { %>
+        <p class="account-lead"><%= t('account.verify.sent', { email: maskedEmail }) %></p>
+      <% } %>
+    </section>
+    <section class="account-panel">
+      <% if (message) { %>
+        <div class="account-error" id="verification-error" role="alert"><%= t('account.verify.' + message) %></div>
+      <% } %>
+      <% if (canVerify) { %>
+        <form method="post" action="<%= action %>" class="account-form" <% if (message) { %> aria-describedby="verification-error"<% } %>>
+          <input type="hidden" name="csrf" value="<%= verifyCsrf %>" />
+          <div class="account-field">
+            <label for="verification-code"><%= t('account.verify.code') %></label>
+            <input id="verification-code" name="code" type="text" inputmode="numeric"
+              autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required
+              <% if (message === 'invalid') { %> aria-invalid="true"<% } %> />
+          </div>
+          <button class="btn btn-primary account-submit" type="submit"><%= t('account.verify.submit') %></button>
+        </form>
+      <% } %>
+      <% if (canResend) { %>
+        <form method="post" action="<%= action %>/resend" class="account-alt">
+          <input type="hidden" name="csrf" value="<%= verifyCsrf %>" />
+          <button class="btn" type="submit"><%= t('account.verify.resend') %></button>
+        </form>
+      <% } else { %>
+        <p class="account-alt"><a href="<%= restart %>"><%= t('account.verify.restart') %></a></p>
+      <% } %>
+    </section>
+  </div>
+</main>

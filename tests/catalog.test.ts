@@ -6,6 +6,8 @@ import { mkdir, readdir } from 'node:fs/promises';
 import sharp from 'sharp';
 import { buildApp } from '../src/app.js';
 import { readEnv } from '../src/config/env.js';
+import { productionSmtpFixture } from './helpers/customer-email-fixture.js';
+import { readEmailConfig } from '../src/modules/email/config.js';
 import { createDatabase } from '../src/db/client.js';
 import { commercialDatabase } from './helpers/commercial-database.js';
 import {
@@ -175,7 +177,11 @@ afterAll(async () => {
 describe('admin security', () => {
   it('sets Secure cookies in production', async () => {
     const production = await buildApp(
-      { ...env, nodeEnv: 'production' },
+      {
+        ...env,
+        nodeEnv: 'production',
+        email: readEmailConfig(productionSmtpFixture, 'production'),
+      },
       { database: { ...database, close: async () => {} }, logger: false },
     );
     try {

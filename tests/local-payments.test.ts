@@ -1,3 +1,4 @@
+import { registerVerifiedFixture } from './helpers/customer-email-fixture.js';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { buildApp } from '../src/app.js';
@@ -146,15 +147,11 @@ it('reuses one local attempt and settles once through the signed-payment settlem
   expect(await orderRow(order.id)).toEqual(order);
   expect(await counts()).toEqual([0, 0, 0]);
 
-  const other = await f.auth.register(
-    {
-      name: 'Other',
-      email: 'local-other@example.test',
-      password: 'temporary-other-password',
-    },
-    null,
-    null,
-  );
+  const other = await registerVerifiedFixture(f.auth, {
+    name: 'Other',
+    email: 'local-other@example.test',
+    password: 'temporary-other-password',
+  });
   const foreign = {
     lokka_customer: other.sessionToken,
     lokka_customer_csrf: other.csrfToken,

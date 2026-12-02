@@ -15,7 +15,7 @@ export function normalizeCustomerEmail(value: string): string {
   if (
     email.length === 0 ||
     email.length > 254 ||
-    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+    !/^[^\s@<>,;"\\]+@[^\s@<>,;"\\]+\.[^\s@<>,;"\\]+$/.test(email)
   )
     throw new FormError('email', 'account.error.emailInvalid');
   return email;
@@ -78,6 +78,8 @@ export function safeReturnPath(value: unknown): string | null {
   )
     return null;
   const pathname = value.split(/[?#]/)[0] ?? '';
+  // Browsers resolve literal and percent-encoded dot segments in Location.
+  if (/(?:^|\/)(?:\.|%2e){1,2}(?:\/|$)/i.test(pathname)) return null;
   const approved = ['/account', '/id/akun', '/cart', '/id/keranjang'];
   if (
     !approved.some(

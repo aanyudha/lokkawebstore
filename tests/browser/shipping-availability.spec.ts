@@ -1,3 +1,7 @@
+import {
+  FakeEmailProvider,
+  submitBrowserCode,
+} from '../helpers/customer-email-fixture.js';
 import { expect, test } from '@playwright/test';
 import { eq } from 'drizzle-orm';
 import { buildApp } from '../../src/app.js';
@@ -25,6 +29,7 @@ test('Sleman checkout uses staff rates until a usable J&T tariff is available', 
 }) => {
   test.setTimeout(90000);
   page.setDefaultTimeout(12000);
+  const mail = new FakeEmailProvider();
   const f = await storefrontNavigationFixture();
   const base = 'http://127.0.0.1:3058';
   const customerId = f.customer.customer.id;
@@ -64,6 +69,7 @@ test('Sleman checkout uses staff rates until a usable J&T tariff is available', 
       }),
       {
         database: { ...f.database, close: async () => {} },
+        emailProvider: mail,
         logger: false,
         async shippingFetch(_url, options) {
           calls.push(
@@ -145,6 +151,7 @@ test('Sleman checkout uses staff rates until a usable J&T tariff is available', 
       .getByLabel('Password', { exact: true })
       .fill('temporary-customer-password');
     await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await submitBrowserCode(page, mail);
     await page.goto(review);
     await expect(choice).toBeAttached();
     await options().selectOption(method.id);

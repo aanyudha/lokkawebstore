@@ -100,11 +100,12 @@ export async function registerCart(
           request.customerIdentity.session.csrfTokenHash,
         )
       ) {
-        const orderPage =
+        const cartPath = shopPaths[locale].cart;
+        const returnPath =
           request.method === 'GET' &&
-          request.routeOptions.url?.startsWith(shopPaths[locale].orders);
-        const target =
-          (orderPage && safeReturnPath(request.url)) || shopPaths[locale].cart;
+          (request.routeOptions.url?.startsWith(shopPaths[locale].orders) ||
+            request.routeOptions.url === `${cartPath}/review`);
+        const target = (returnPath && safeReturnPath(request.url)) || cartPath;
         return reply.redirect(
           `${shopPaths[locale].login}?returnTo=${encodeURIComponent(target)}`,
           303,

@@ -32,12 +32,13 @@ const history = readMigrationFiles({ migrationsFolder: 'drizzle' }).map(
   }),
 );
 assert.deepEqual(
-  journal.entries.slice(-4).map((entry) => entry.tag),
+  journal.entries.slice(-5).map((entry) => entry.tag),
   [
     '0012_webstore_payments',
     '0013_webstore_checkout',
     '0014_webstore_payment_provider_account',
     '0015_manual_fulfillment',
+    '0016_customer_email_verification',
   ],
 );
 const historical = mkdtemp(join(tmpdir(), 'lokka-audit-'));
@@ -82,7 +83,13 @@ try {
       fulfillment: 'order_fulfillments',
       audit: 'order_tracking_changes',
     });
-    console.log('Fresh lineage through 0015: PASS');
+    assert.deepEqual(
+      await rows(
+        "SELECT to_regclass('public.customer_email_challenges') AS challenges",
+      ),
+      [{ challenges: 'customer_email_challenges' }],
+    );
+    console.log('Fresh lineage through 0016: PASS');
   });
   const historicalEntries = journal.entries.slice(0, -1);
   for (const { tag } of historicalEntries) {
@@ -94,7 +101,7 @@ try {
   }
   const journalPath = join(meta, '_journal.json');
   files.push(journalPath);
-  for (const last of [13, 14]) {
+  for (const last of [13, 14, 15]) {
     const entries = historicalEntries.slice(0, last + 1);
     await writeFile(journalPath, JSON.stringify({ ...journal, entries }));
     await disposable(async (db, rows) => {
@@ -114,15 +121,35 @@ try {
     SELECT 'DOKU','migration-event',id,'MIGRATION1','migration-request',now(),now(),25000,'IDR','IGNORED','FAILED','IGNORED' FROM attempt`);
       await rows(`INSERT INTO financial_transactions (source, direction, type, category, amount_rupiah, occurred_at, period_month)
       VALUES ('MANUAL','EXPENSE','MANUAL','TRANSPORT',1000,now(),'2026-11-01')`);
-      if (last === 14)
+      if (last >= 14)
         await rows(
           "UPDATE payment_attempts SET provider_account = 'fixture-merchant'",
         );
+      await rows(`INSERT INTO customer_sessions (customer_id, token_hash, csrf_token_hash, expires_at)
+        SELECT id, 'fixture-session', 'fixture-csrf', now() + interval '1 day' FROM customers`);
+      if (last === 15) {
+        await rows(`WITH staff AS (
+          INSERT INTO admin_users (name, email, password_hash)
+          VALUES ('Fixture staff', 'staff@example.test', 'fixture') RETURNING id
+        ) INSERT INTO order_fulfillments
+          (order_id, courier_name, service_name, tracking_number, fulfillment_status, actual_shipping_cost, shipped_at, shipped_by_id)
+          SELECT orders.id, 'JNE', 'REG', 'FIXTURE', 'SHIPPED', 22000, now(), staff.id FROM orders CROSS JOIN staff`);
+        await rows(`INSERT INTO order_tracking_changes (order_id, previous_tracking_number, tracking_number, changed_by_id)
+          SELECT order_id, 'FIXTURE-OLD', tracking_number, shipped_by_id FROM order_fulfillments`);
+      }
       const read = async () => ({
+        customers: await rows('SELECT * FROM customers'),
+        sessions: await rows('SELECT * FROM customer_sessions'),
         orders: await rows('SELECT * FROM orders'),
         attempts: await rows('SELECT * FROM payment_attempts'),
         notifications: await rows('SELECT * FROM payment_notifications'),
         ledger: await rows('SELECT * FROM financial_transactions'),
+        ...(last === 15
+          ? {
+              fulfillments: await rows('SELECT * FROM order_fulfillments'),
+              tracking: await rows('SELECT * FROM order_tracking_changes'),
+            }
+          : {}),
       });
       const before = await read();
       await migrate(db, { migrationsFolder: 'drizzle' });
@@ -130,7 +157,7 @@ try {
         ...before,
         attempts: before.attempts.map((row) => ({
           ...row,
-          provider_account: last === 14 ? row.provider_account : null,
+          provider_account: last >= 14 ? row.provider_account : null,
         })),
         ledger: before.ledger.map((row) => ({
           ...row,
@@ -138,8 +165,12 @@ try {
         })),
       });
       assert.deepEqual(await rows(historySql), history);
+      assert.deepEqual(
+        await rows('SELECT * FROM customer_email_challenges'),
+        [],
+      );
       console.log(
-        `Upgrade from 00${last} preserved the order, payment and ledger data: PASS`,
+        `Upgrade from 00${last} preserved existing customer, session, order, payment, ledger and applicable fulfillment data: PASS`,
       );
       const after = await read();
       await migrate(db, { migrationsFolder: 'drizzle' });

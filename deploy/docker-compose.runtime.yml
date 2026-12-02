@@ -42,6 +42,14 @@ services:
       LOG_LEVEL: ${LOG_LEVEL:-info}
       LOW_STOCK_THRESHOLD: ${LOW_STOCK_THRESHOLD:-5}
       CATALOG_STORAGE_ROOT: ${CATALOG_STORAGE_ROOT:-storage/uploads/catalog}
+      EMAIL_PROVIDER:
+      SMTP_HOST:
+      SMTP_PORT:
+      SMTP_SECURE:
+      SMTP_USER:
+      SMTP_PASSWORD:
+      EMAIL_FROM_NAME:
+      EMAIL_FROM_ADDRESS:
       PAYMENT_PROVIDER: ${PAYMENT_PROVIDER:-disabled}
       DOKU_ENV: ${DOKU_ENV:-sandbox}
       DOKU_CLIENT_ID: ${DOKU_CLIENT_ID:-}

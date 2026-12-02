@@ -1,3 +1,4 @@
+import { registerVerifiedFixture } from './helpers/customer-email-fixture.js';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
@@ -222,15 +223,11 @@ it('keeps the original attempt when creation is ambiguous', async () => {
 
 it('requires an owning customer session and CSRF for the payment action', async () => {
   const order = await sampleOrder();
-  const other = await f.auth.register(
-    {
-      name: 'Other customer',
-      email: `${randomUUID()}@example.test`,
-      password: 'temporary-other-password',
-    },
-    null,
-    null,
-  );
+  const other = await registerVerifiedFixture(f.auth, {
+    name: 'Other customer',
+    email: `${randomUUID()}@example.test`,
+    password: 'temporary-other-password',
+  });
   const url = '/account/orders/' + order.orderNumber + '/payment';
   const cookies = (identity: { sessionToken: string; csrfToken: string }) => ({
     lokka_customer: identity.sessionToken,

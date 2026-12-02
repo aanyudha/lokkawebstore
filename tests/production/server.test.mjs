@@ -1,3 +1,4 @@
+import { productionSmtpFixture } from '../helpers/customer-email-fixture.ts';
 import 'dotenv/config';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -103,6 +104,7 @@ test(
       'dist',
       'views',
       'public/build',
+      'public/favicon',
       'public/images/brand',
       'package.json',
     ]) {
@@ -115,6 +117,7 @@ test(
     );
     const env = {
       ...verificationEnv(target),
+      ...productionSmtpFixture,
       NODE_ENV: 'production',
       HOST: '127.0.0.1',
       PORT: String(port),
@@ -183,6 +186,10 @@ test(
       }
     }
     const response = await get('/api/v1/version');
+    const favicon = await get('/favicon.png');
+    assert.equal(favicon.status, 200);
+    assert.match(favicon.headers.get('content-type'), /^image\/png/);
+    await favicon.arrayBuffer();
     assert.equal(response.headers.get('cache-control'), 'no-store');
     const identity = await response.json();
     assert.deepEqual(identity, {

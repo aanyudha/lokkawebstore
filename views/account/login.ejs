@@ -72,7 +72,7 @@
       </form>
       <p class="account-alt">
         <%= accountT('account.login.noAccount') %>
-        <a href="<%= accountRoutes.register %>"><%= accountT('account.login.createAccount') %></a>
+        <a href="<%= accountRoutes.register + (values.returnTo ? '?returnTo=' + encodeURIComponent(values.returnTo) : '') %>"><%= accountT('account.login.createAccount') %></a>
       </p>
     </section>
   </div>

@@ -1,3 +1,4 @@
+import { productionSmtpFixture } from './helpers/customer-email-fixture.js';
 import { describe, expect, it } from 'vitest';
 import { createOriginValidator } from '../src/security/origin.js';
 import { readEnv } from '../src/config/env.js';
@@ -99,8 +100,12 @@ describe('development-origin configuration', () => {
       }).developmentOrigins,
     ).toEqual(['http://127.0.0.1:3000', 'http://localhost:3000']);
     expect(
-      readEnv({ ...base, NODE_ENV: 'production', DEV_ALLOWED_ORIGINS: '*' })
-        .developmentOrigins,
+      readEnv({
+        ...base,
+        ...productionSmtpFixture,
+        NODE_ENV: 'production',
+        DEV_ALLOWED_ORIGINS: '*',
+      }).developmentOrigins,
     ).toEqual([]);
   });
   it.each([

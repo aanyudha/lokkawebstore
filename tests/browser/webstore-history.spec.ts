@@ -1,3 +1,4 @@
+import { submitBrowserCode } from '../helpers/customer-email-fixture.js';
 import { expect, test } from '@playwright/test';
 import {
   historyBase,
@@ -37,6 +38,7 @@ test('customer history filters, paginates and shows payment and delivery facts p
       .getByLabel('Password', { exact: true })
       .fill('temporary-customer-password');
     await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await submitBrowserCode(page, fixture.mail);
     await expect(page).toHaveURL(history);
     const cards = page.locator('[data-history-order]');
     const card = (number: string) =>

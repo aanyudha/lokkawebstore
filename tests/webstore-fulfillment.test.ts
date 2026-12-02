@@ -1,3 +1,4 @@
+import { registerVerifiedFixture } from './helpers/customer-email-fixture.js';
 import { createHash } from 'node:crypto';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
@@ -78,15 +79,11 @@ it('quotes from owned delivery facts, validates tariff signatures and rechecks t
     .mockResolvedValueOnce(providerReply('22000'))
     .mockImplementation(async () => providerReply('22000'));
   const buyer = f.customer.customer.id;
-  const foreign = await f.auth.register(
-    {
-      name: 'Other customer',
-      email: 'other@example.test',
-      password: 'other-fixture-password',
-    },
-    null,
-    null,
-  );
+  const foreign = await registerVerifiedFixture(f.auth, {
+    name: 'Other customer',
+    email: 'other@example.test',
+    password: 'other-fixture-password',
+  });
   const foreignAddress = await saveCheckoutAddress(f.db, foreign.customer!.id);
   const cart = createCartService(f.db);
   await cart.mutate(buyer, 'add', f.variant.id, 7);

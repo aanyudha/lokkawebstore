@@ -1,3 +1,7 @@
+import {
+  FakeEmailProvider,
+  submitBrowserCode,
+} from '../helpers/customer-email-fixture.js';
 import { test, expect } from '@playwright/test';
 import { eq } from 'drizzle-orm';
 import { storefrontNavigationFixture } from '../helpers/storefront-navigation-fixture.js';
@@ -29,6 +33,7 @@ test('cart, delivery selection and review create an immutable unpaid order in EN
   expect(new URL(f.url).pathname).toMatch(/^\/lokka_verify_/);
   expect(f.url).not.toBe(process.env.LOKKA_BROWSER_DATABASE_SOURCE);
   const base = 'http://127.0.0.1:3052';
+  const mail = new FakeEmailProvider();
   const app = await buildApp(
     readEnv({
       ...process.env,
@@ -37,7 +42,11 @@ test('cart, delivery selection and review create an immutable unpaid order in EN
       NODE_ENV: 'test',
       APP_RUNTIME: 'fastify',
     }),
-    { database: { ...f.database, close: async () => {} }, logger: false },
+    {
+      database: { ...f.database, close: async () => {} },
+      emailProvider: mail,
+      logger: false,
+    },
   );
   const errors: string[] = [],
     bad: string[] = [];
@@ -76,8 +85,10 @@ test('cart, delivery selection and review create an immutable unpaid order in EN
       })
       .returning();
     await app.listen({ host: '127.0.0.1', port: 3052 });
-    await page.goto(base);
-    await page.locator('.header-actions > .header-account').click();
+    await page.goto(base + '/cart/review');
+    await expect(page).toHaveURL(
+      base + '/account/login?returnTo=%2Fcart%2Freview',
+    );
     await page
       .getByLabel('Email address', { exact: true })
       .fill(f.customer.customer.email);
@@ -85,6 +96,8 @@ test('cart, delivery selection and review create an immutable unpaid order in EN
       .getByLabel('Password', { exact: true })
       .fill('temporary-customer-password');
     await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await submitBrowserCode(page, mail);
+    await expect(page).toHaveURL(base + '/cart/review');
     await expect(page.locator('.header-actions > .header-account')).toHaveText(
       'Diego',
     );

@@ -17,12 +17,17 @@ import {
   saveCheckoutAddress,
 } from '../helpers/checkout-fixture.js';
 import { storefrontNavigationFixture } from '../helpers/storefront-navigation-fixture.js';
+import {
+  FakeEmailProvider,
+  submitBrowserCode,
+} from '../helpers/customer-email-fixture.js';
 
 test('pays an existing order through the authenticated local checkout after opting in', async ({
   page,
 }) => {
   page.setDefaultTimeout(12000);
   const f = await storefrontNavigationFixture();
+  const mail = new FakeEmailProvider();
   const base = 'http://127.0.0.1:3061';
   const errors: string[] = [];
   const failed: string[] = [];
@@ -60,6 +65,7 @@ test('pays an existing order through the authenticated local checkout after opti
     app = await buildApp(env, {
       database: { ...f.database, close: async () => {} },
       logger: false,
+      emailProvider: mail,
       paymentFetch: async (url) => {
         networkPayments.push(String(url));
         throw new Error('Unexpected payment network request');
@@ -75,6 +81,7 @@ test('pays an existing order through the authenticated local checkout after opti
       .getByLabel('Password', { exact: true })
       .fill('temporary-customer-password');
     await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await submitBrowserCode(page, mail);
     await expect(page).toHaveURL(orderUrl);
     await expect(page.locator('[data-order-status]')).toHaveText(
       'Waiting for payment',

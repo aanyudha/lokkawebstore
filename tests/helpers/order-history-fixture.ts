@@ -1,3 +1,7 @@
+import {
+  registerVerifiedFixture,
+  FakeEmailProvider,
+} from './customer-email-fixture.js';
 import { randomUUID } from 'node:crypto';
 import { buildApp } from '../../src/app.js';
 import { readEnv } from '../../src/config/env.js';
@@ -22,15 +26,11 @@ export async function orderHistoryFixture(paymentFetch: typeof fetch) {
   const f = await storefrontNavigationFixture();
   try {
     const customerId = f.customer.customer.id;
-    const other = await f.auth.register(
-      {
-        name: 'Other buyer',
-        email: 'other-history@example.test',
-        password: 'temporary-customer-password',
-      },
-      null,
-      null,
-    );
+    const other = await registerVerifiedFixture(f.auth, {
+      name: 'Other buyer',
+      email: 'other-history@example.test',
+      password: 'temporary-customer-password',
+    });
     const address = addressSnapshot(
       await saveCheckoutAddress(f.db, customerId),
     );
@@ -174,6 +174,7 @@ export async function orderHistoryFixture(paymentFetch: typeof fetch) {
         actualShippingCost: 18765n,
       },
     ]);
+    const mail = new FakeEmailProvider();
     const app = await buildApp(
       readEnv({
         ...process.env,
@@ -189,6 +190,7 @@ export async function orderHistoryFixture(paymentFetch: typeof fetch) {
       {
         database: { ...f.database, close: async () => {} },
         logger: false,
+        emailProvider: mail,
         paymentFetch,
       },
     );
@@ -202,6 +204,7 @@ export async function orderHistoryFixture(paymentFetch: typeof fetch) {
     return {
       ...f,
       app,
+      mail,
       accountingRows,
       other,
       pending,

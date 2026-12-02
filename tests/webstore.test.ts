@@ -1,3 +1,4 @@
+import { registerVerifiedFixture } from './helpers/customer-email-fixture.js';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { eq, sql } from 'drizzle-orm';
@@ -96,15 +97,11 @@ beforeEach(async () => {
     .update(directCosts)
     .set({ amountRupiah: 300000n, updatedAt: new Date() })
     .where(eq(directCosts.id, f.cost.id));
-  const result = await f.auth.register(
-    {
-      name: 'Cart customer',
-      email: `${randomUUID()}@example.test`,
-      password: 'temporary-customer-password',
-    },
-    null,
-    null,
-  );
+  const result = await registerVerifiedFixture(f.auth, {
+    name: 'Cart customer',
+    email: `${randomUUID()}@example.test`,
+    password: 'temporary-customer-password',
+  });
   customer = result.customer!.id;
   addressId = (await saveCheckoutAddress(f.db, customer)).id;
   csrf = result.csrfToken;

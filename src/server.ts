@@ -3,6 +3,7 @@ import { readEnv } from './config/env.js';
 import { buildApp } from './app.js';
 import { runtimeIdentity } from './config/identity.js';
 import { PaymentConfigurationError } from './modules/payments/config.js';
+import { EmailConfigurationError } from './modules/email/config.js';
 try {
   const env = readEnv();
   const app = await buildApp(env);
@@ -62,7 +63,8 @@ try {
   }
 } catch (error) {
   process.stderr.write(
-    error instanceof PaymentConfigurationError
+    error instanceof PaymentConfigurationError ||
+      error instanceof EmailConfigurationError
       ? `Startup failed. ${error.message}\n`
       : 'Startup failed. Check application configuration.\n',
   );

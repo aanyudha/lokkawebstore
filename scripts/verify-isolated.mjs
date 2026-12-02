@@ -73,6 +73,12 @@ const mode = process.argv[2];
 const e6 = mode === 'e6' || mode === 'e6-focused';
 const e5 = mode === 'e5' || e6;
 const modes = {
+  'customer-email': [
+    ['node', ['scripts/verify-payment-migrations.mjs']],
+    ['npm', ['test', '--', '--maxWorkers=1']],
+    ['npm', ['run', 'test:production']],
+    ['npm', ['run', 'test:browser']],
+  ],
   payment: [
     [
       'npm',
@@ -211,7 +217,7 @@ const modes = {
 const commands = modes[e5 ? 'e4' : mode];
 if (!commands)
   throw new Error(
-    'Use focused, unit, production, browser, webbrowser, audit, e4, e5, e6, e6-focused, e6-smoke, shipping or payment.',
+    'Use focused, unit, production, browser, webbrowser, audit, customer-email, e4, e5, e6, e6-focused, e6-smoke, shipping or payment.',
   );
 let created = false;
 const before = await fingerprint();
@@ -224,9 +230,12 @@ const e4Tables = new Set([
 const extraBefore = before.facts.filter(({ table }) =>
   e4Tables.has(table),
 ).length;
+const emailTable = 'public.customer_email_challenges';
+const emailBefore = before.facts.some(({ table }) => table === emailTable);
 if (
   inventoryAudit &&
-  (before.facts.length - extraBefore !== 39 || extraBefore === 1)
+  (before.facts.length - extraBefore - Number(emailBefore) !== 39 ||
+    extraBefore === 1)
 ) {
   await owner.end();
   throw new Error(
@@ -258,7 +267,11 @@ try {
       const migrated = new Set(rows.map(({ name }) => name));
       const expected = rows
         .map(({ name }) => name)
-        .filter((name) => extraBefore > 0 || !e4Tables.has(name));
+        .filter(
+          (name) =>
+            (extraBefore > 0 || !e4Tables.has(name)) &&
+            (emailBefore || name !== emailTable),
+        );
       if (
         expected.length !== before.facts.length ||
         before.facts.some(({ table }) => !migrated.has(table))

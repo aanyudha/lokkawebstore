@@ -813,6 +813,46 @@ export const customerSessions = pgTable(
     index('customer_sessions_customer_idx').on(t.customerId),
   ],
 );
+export const customerEmailChallenges = pgTable(
+  'customer_email_challenges',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    customerId: uuid('customer_id')
+      .notNull()
+      .references(() => customers.id, { onDelete: 'cascade' }),
+    purpose: text('purpose', {
+      enum: ['REGISTER_VERIFY', 'LOGIN_VERIFY'],
+    }).notNull(),
+    flowTokenHash: text('flow_token_hash').notNull().unique(),
+    codeHash: text('code_hash').notNull(),
+    returnTo: text('return_to').notNull(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    attemptsRemaining: integer('attempts_remaining').notNull(),
+    consumedAt: timestamp('consumed_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    lastSentAt: timestamp('last_sent_at', { withTimezone: true }).notNull(),
+    deliveredAt: timestamp('delivered_at', { withTimezone: true }),
+  },
+  (t) => [
+    index('customer_email_challenges_customer_sent_idx').on(
+      t.customerId,
+      t.lastSentAt,
+    ),
+    uniqueIndex('customer_email_challenges_active_unique')
+      .on(t.customerId, t.purpose)
+      .where(sql`${t.consumedAt} is null`),
+    check(
+      'customer_email_challenge_purpose',
+      sql`${t.purpose} in ('REGISTER_VERIFY', 'LOGIN_VERIFY')`,
+    ),
+    check(
+      'customer_email_challenge_attempts',
+      sql`${t.attemptsRemaining} between 0 and 5`,
+    ),
+  ],
+);
 export const productTranslations = pgTable(
   'product_translations',
   {

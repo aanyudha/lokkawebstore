@@ -1,3 +1,4 @@
+import { productionSmtpFixture } from './helpers/customer-email-fixture.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import { buildApp } from '../src/app.js';
@@ -211,6 +212,7 @@ describe('environment', () => {
   });
   it('resolves docker mode from DATABASE_URL_DOCKER only', () => {
     const loaded = readEnv({
+      ...productionSmtpFixture,
       NODE_ENV: 'production',
       APP_URL: 'http://127.0.0.1:3000',
       APP_RUNTIME: 'docker',

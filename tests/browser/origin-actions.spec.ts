@@ -1,3 +1,7 @@
+import {
+  FakeEmailProvider,
+  submitBrowserCode,
+} from '../helpers/customer-email-fixture.js';
 import { test, expect, chromium } from '@playwright/test';
 import { createServer, request as httpRequest } from 'node:http';
 import { randomUUID } from 'node:crypto';
@@ -28,6 +32,7 @@ for (const publicOrigin of origins) {
       `storage/browser/origin-${run}`,
     );
     const catalog = createCatalog(f.db, storage);
+    const mail = new FakeEmailProvider();
     const app = await buildApp(
       readEnv({
         ...process.env,
@@ -40,7 +45,11 @@ for (const publicOrigin of origins) {
         CATALOG_STORAGE_ROOT: storage.root,
         TRUST_PROXY: 'false',
       }),
-      { database: { ...f.database, close: async () => {} }, logger: false },
+      {
+        database: { ...f.database, close: async () => {} },
+        emailProvider: mail,
+        logger: false,
+      },
     );
     const mutations: {
       path: string;
@@ -587,6 +596,7 @@ for (const publicOrigin of origins) {
         ])
           await registration.locator(`[name="${field}"]`).fill(value!);
         await registration.locator('button[type="submit"]').click();
+        await submitBrowserCode(page, mail);
         await expect(page).toHaveURL(publicOrigin + base);
         await go(profile);
         await page
@@ -620,6 +630,7 @@ for (const publicOrigin of origins) {
           .locator('main [name="password"]')
           .fill('temporary-origin-password-updated');
         await page.locator('main form button[type="submit"]').click();
+        await submitBrowserCode(page, mail);
         await expect(page).toHaveURL(publicOrigin + base);
         await page
           .locator(

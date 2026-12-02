@@ -1,3 +1,4 @@
+import { registerVerifiedFixture } from './customer-email-fixture.js';
 import { accountingFixture } from './accounting-fixture.js';
 import { createCatalog } from '../../src/modules/catalog/service.js';
 import { LocalCatalogImageStorage } from '../../src/modules/catalog/storage.js';
@@ -63,15 +64,11 @@ export async function storefrontNavigationFixture() {
         slug: f.product.slug,
       });
     const auth = createCustomerAuth(f.db);
-    const customer = await auth.register(
-      {
-        name: 'Diego',
-        email: 'diego@example.test',
-        password: 'temporary-customer-password',
-      },
-      null,
-      null,
-    );
+    const customer = await registerVerifiedFixture(auth, {
+      name: 'Diego',
+      email: 'diego@example.test',
+      password: 'temporary-customer-password',
+    });
     return {
       ...f,
       catalog,
@@ -80,7 +77,7 @@ export async function storefrontNavigationFixture() {
       hidden,
       child,
       auth,
-      customer: { ...customer, customer: customer.customer! },
+      customer,
     };
   } catch (error) {
     await f.cleanup();

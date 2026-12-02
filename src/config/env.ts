@@ -5,6 +5,7 @@ import {
   readPaymentMode,
 } from '../modules/payments/config.js';
 import { readShippingRateSettings } from '../modules/shipping/jnt-rate-provider.js';
+import { readEmailConfig } from '../modules/email/config.js';
 
 export function resolveDatabaseUrl(
   appRuntime: 'fastify' | 'docker',
@@ -117,6 +118,7 @@ export function readEnv(source: NodeJS.ProcessEnv = process.env) {
     developmentOrigins,
     databaseUrl,
     appUrl,
+    email: readEmailConfig(source, nodeEnv),
     doku,
     paymentMode,
     paymentReadiness: paymentReadiness(source, doku, paymentMode === 'local'),

@@ -1,3 +1,7 @@
+import {
+  FakeEmailProvider,
+  submitBrowserCode,
+} from '../helpers/customer-email-fixture.js';
 import { expect, test } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
@@ -25,6 +29,7 @@ test('a saved unpaid order can start DOKU after runtime activation and only a ve
   request,
 }) => {
   test.setTimeout(90000);
+  const mail = new FakeEmailProvider();
   const f = await storefrontNavigationFixture();
   const base = 'http://127.0.0.1:3052';
   const hostedOrigin = 'https://sandbox.doku.com';
@@ -49,6 +54,7 @@ test('a saved unpaid order can start DOKU after runtime activation and only a ve
       }),
       {
         database: { ...f.database, close: async () => {} },
+        emailProvider: mail,
         logger: false,
         async shippingFetch(url, options) {
           expect(url).toBe(jntFixtureEnv.JNT_TARIFF_URL);
@@ -125,6 +131,7 @@ test('a saved unpaid order can start DOKU after runtime activation and only a ve
       .getByLabel('Password', { exact: true })
       .fill('temporary-customer-password');
     await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await submitBrowserCode(page, mail);
     await expect(page.locator('.header-actions > .header-account')).toHaveText(
       'Diego',
     );

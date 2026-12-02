@@ -5,7 +5,12 @@ import { hashToken, token, tokenMatches } from '../auth/service.js';
 import { locales, orderedLocales, type LocaleCode } from '../../i18n/index.js';
 import { t } from '../../i18n/translator.js';
 import { FormError, type Form } from '../catalog/validation.js';
-import { createCustomerAuth, type CustomerIdentity } from './service.js';
+import {
+  createCustomerAuth,
+  verificationCsrf,
+  type CustomerIdentity,
+} from './service.js';
+import type { EmailService } from '../email/service.js';
 import {
   confirmPassword,
   customerEmail,
@@ -17,14 +22,24 @@ import {
 const COOKIE = 'lokka_customer';
 const CSRF_COOKIE = 'lokka_customer_csrf';
 const LOGIN_CSRF_COOKIE = 'lokka_customer_login_csrf';
+const VERIFY_COOKIE = 'lokka_customer_verify';
 
-type CustomerPage = 'login' | 'register' | 'home' | 'profile' | 'password';
+type VerifyPage = 'verifyEmail' | 'verifyLogin';
+type CustomerPage =
+  'login' | 'register' | 'home' | 'profile' | 'password' | VerifyPage;
+
+const verificationPages = {
+  verifyEmail: 'REGISTER_VERIFY',
+  verifyLogin: 'LOGIN_VERIFY',
+} as const;
 
 const paths: Record<LocaleCode, Record<CustomerPage | 'logout', string>> = {
   en: {
     home: '/account',
     login: '/account/login',
     register: '/account/register',
+    verifyEmail: '/account/verify-email',
+    verifyLogin: '/account/login/verify',
     profile: '/account/profile',
     password: '/account/password',
     logout: '/account/logout',
@@ -33,6 +48,8 @@ const paths: Record<LocaleCode, Record<CustomerPage | 'logout', string>> = {
     home: '/id/akun',
     login: '/id/akun/masuk',
     register: '/id/akun/daftar',
+    verifyEmail: '/id/akun/verifikasi-email',
+    verifyLogin: '/id/akun/masuk/verifikasi',
     profile: '/id/akun/profil',
     password: '/id/akun/kata-sandi',
     logout: '/id/akun/keluar',
@@ -54,6 +71,7 @@ export async function registerCustomer(
   app: FastifyInstance,
   db: Database['db'],
   env: AppEnv,
+  email: EmailService,
 ) {
   const auth = createCustomerAuth(db);
   const cookies = {
@@ -88,7 +106,9 @@ export async function registerCustomer(
     data: Record<string, unknown> = {},
   ) => {
     const routes = paths[locale];
-    return reply.viewAsync(`account/${page}.ejs`, {
+    const template =
+      page === 'verifyEmail' || page === 'verifyLogin' ? 'verify' : page;
+    return reply.viewAsync(`account/${template}.ejs`, {
       title: `${t(locale, 'account.title')} | LOKKA`,
       description: t(locale, 'account.metaDescription'),
       canonical: new URL(routes[page], env.appUrl).href,
@@ -127,6 +147,89 @@ export async function registerCustomer(
     return null;
   };
 
+  const authenticatedCookies = (
+    reply: FastifyReply,
+    session: { sessionToken: string; csrfToken: string; expiresAt: Date },
+  ) => {
+    const options = { ...cookies, expires: session.expiresAt };
+    reply.setCookie(COOKIE, session.sessionToken, options);
+    reply.setCookie(CSRF_COOKIE, session.csrfToken, options);
+  };
+
+  const beginVerification = async (
+    reply: FastifyReply,
+    locale: LocaleCode,
+    challenge: NonNullable<Awaited<ReturnType<typeof auth.login>>>,
+  ) => {
+    const { to, purpose, code } = challenge;
+    if (await email.sendVerification({ to, purpose, code, locale })) {
+      await auth.markDelivered(challenge.id);
+    } else {
+      app.log.warn('Customer verification email delivery failed');
+    }
+    reply.setCookie(VERIFY_COOKIE, challenge.flowToken, {
+      ...cookies,
+      maxAge: Math.max(
+        1,
+        Math.ceil((+challenge.expiresAt - Date.now()) / 1000),
+      ),
+    });
+    reply.clearCookie(LOGIN_CSRF_COOKIE, cookies);
+    const pathsForLocale = paths[locale];
+    return reply.redirect(
+      challenge.purpose === 'REGISTER_VERIFY'
+        ? pathsForLocale.verifyEmail
+        : pathsForLocale.verifyLogin,
+      303,
+    );
+  };
+
+  const verificationPage = async (
+    request: FastifyRequest,
+    reply: FastifyReply,
+    locale: LocaleCode,
+    page: VerifyPage,
+    message?: string,
+  ) => {
+    const raw = request.cookies[VERIFY_COOKIE];
+    const pending = await auth.pending(raw, verificationPages[page]);
+    const challenge = pending?.challenge;
+    const expired = challenge && +challenge.expiresAt <= Date.now();
+    const usable = Boolean(
+      challenge &&
+      !expired &&
+      (!challenge.consumedAt || challenge.attemptsRemaining === 0),
+    );
+    const [local, domain] = pending?.email.split('@') ?? [];
+    const maskedEmail =
+      local && domain
+        ? `${local.slice(0, Math.min(3, local.length - 1))}***@${domain}`
+        : '';
+    const returnTo = safeReturnPath(challenge?.returnTo);
+    return render(reply, locale, page, {
+      page,
+      action: paths[locale][page],
+      verifyCsrf: raw && usable ? verificationCsrf(raw) : '',
+      maskedEmail,
+      canVerify: usable && Boolean(challenge?.attemptsRemaining),
+      canResend: usable,
+      restart:
+        paths[locale].login +
+        (returnTo ? `?returnTo=${encodeURIComponent(returnTo)}` : ''),
+      message:
+        message ??
+        (!usable
+          ? expired
+            ? 'expired'
+            : 'inactive'
+          : challenge?.attemptsRemaining === 0
+            ? 'attempts'
+            : !challenge?.deliveredAt
+              ? 'deliveryFailed'
+              : null),
+    });
+  };
+
   const loginHandler = (locale: LocaleCode) => {
     const routes = paths[locale];
     return async (request: FastifyRequest, reply: FastifyReply) => {
@@ -151,13 +254,7 @@ export async function registerCustomer(
             : '';
         if (!password)
           throw new FormError('password', 'account.error.invalidCredentials');
-        const result = await auth.login(
-          email,
-          password,
-          request.ip,
-          request.headers['user-agent'] ?? '',
-          request.cookies[COOKIE],
-        );
+        const result = await auth.login(email, password, returnTo);
         if (!result)
           return render(reply.code(401), locale, 'login', {
             loginCsrf,
@@ -167,16 +264,7 @@ export async function registerCustomer(
               message: 'account.error.invalidCredentials',
             },
           });
-        reply.setCookie(COOKIE, result.sessionToken, {
-          ...cookies,
-          expires: result.expiresAt,
-        });
-        reply.setCookie(CSRF_COOKIE, result.csrfToken, {
-          ...cookies,
-          expires: result.expiresAt,
-        });
-        reply.clearCookie(LOGIN_CSRF_COOKIE, cookies);
-        return reply.redirect(returnTo, 303);
+        return beginVerification(reply, locale, result);
       } catch (error) {
         if (!(error instanceof FormError)) throw error;
         return render(reply.code(422), locale, 'login', {
@@ -193,7 +281,12 @@ export async function registerCustomer(
     return async (request: FastifyRequest, reply: FastifyReply) => {
       const form = body(request);
       const loginCsrf = request.cookies[LOGIN_CSRF_COOKIE] ?? '';
-      const values = { name: form.name ?? '', email: form.email ?? '' };
+      const returnTo = safeReturnPath(form.returnTo) ?? routes.home;
+      const values = {
+        name: form.name ?? '',
+        email: form.email ?? '',
+        returnTo,
+      };
       if (!loginCsrf || !tokenMatches(form.csrf, hashToken(loginCsrf)))
         return render(reply.code(403), locale, 'register', {
           loginCsrf,
@@ -208,21 +301,8 @@ export async function registerCustomer(
         const email = customerEmail(form);
         const password = customerPassword(form);
         confirmPassword(form, password);
-        const result = await auth.register(
-          { name, email, password },
-          request.ip,
-          request.headers['user-agent'] ?? '',
-        );
-        reply.setCookie(COOKIE, result.sessionToken, {
-          ...cookies,
-          expires: result.expiresAt,
-        });
-        reply.setCookie(CSRF_COOKIE, result.csrfToken, {
-          ...cookies,
-          expires: result.expiresAt,
-        });
-        reply.clearCookie(LOGIN_CSRF_COOKIE, cookies);
-        return reply.redirect(routes.home, 303);
+        const result = await auth.register({ name, email, password }, returnTo);
+        return beginVerification(reply, locale, result);
       } catch (error) {
         if (!(error instanceof FormError)) throw error;
         return render(reply.code(422), locale, 'register', {
@@ -272,13 +352,108 @@ export async function registerCustomer(
           ...cookies,
           maxAge: 600,
         });
-        return render(reply, locale, 'register', { loginCsrf });
+        const returnTo = safeReturnPath(
+          ((request.query ?? {}) as Form).returnTo,
+        );
+        return render(reply, locale, 'register', {
+          loginCsrf,
+          values: { returnTo },
+        });
       });
       open.post(
         routes.register,
         { config: { rateLimit: { max: 10, timeWindow: '15 minutes' } } },
         registerHandler(locale),
       );
+
+      for (const page of ['verifyEmail', 'verifyLogin'] as const) {
+        const path = routes[page];
+        const purpose = verificationPages[page];
+        open.get(path, (request, reply) =>
+          verificationPage(request, reply, locale, page),
+        );
+        open.post(
+          path,
+          {
+            config: { rateLimit: { max: 30, timeWindow: '15 minutes' } },
+          },
+          async (request, reply) => {
+            const raw = request.cookies[VERIFY_COOKIE];
+            const form = body(request);
+            if (
+              !raw ||
+              !tokenMatches(form.csrf, hashToken(verificationCsrf(raw)))
+            )
+              return verificationPage(
+                request,
+                reply.code(403),
+                locale,
+                page,
+                'csrf',
+              );
+            const result = await auth.verify(
+              raw,
+              purpose,
+              form.code,
+              request.ip,
+              request.headers['user-agent'] ?? '',
+              request.cookies[COOKIE],
+            );
+            if (!result || 'error' in result)
+              return verificationPage(
+                request,
+                reply.code(422),
+                locale,
+                page,
+                result?.error ?? 'inactive',
+              );
+            authenticatedCookies(reply, result);
+            reply.clearCookie(VERIFY_COOKIE, cookies);
+            return reply.redirect(
+              safeReturnPath(result.returnTo) ?? routes.home,
+              303,
+            );
+          },
+        );
+
+        open.post(
+          `${path}/resend`,
+          {
+            config: { rateLimit: { max: 8, timeWindow: '15 minutes' } },
+          },
+          async (request, reply) => {
+            const raw = request.cookies[VERIFY_COOKIE];
+            if (
+              !raw ||
+              !tokenMatches(
+                body(request).csrf,
+                hashToken(verificationCsrf(raw)),
+              )
+            )
+              return verificationPage(
+                request,
+                reply.code(403),
+                locale,
+                page,
+                'csrf',
+              );
+            try {
+              const challenge = await auth.resend(raw, purpose);
+              if (challenge) return beginVerification(reply, locale, challenge);
+              return verificationPage(request, reply.code(422), locale, page);
+            } catch (error) {
+              if (!(error instanceof FormError)) throw error;
+              return verificationPage(
+                request,
+                reply.code(429),
+                locale,
+                page,
+                'cooldown',
+              );
+            }
+          },
+        );
+      }
     }
   });
 

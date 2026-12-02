@@ -1,3 +1,8 @@
+import {
+  productionSmtpFixture,
+  FakeEmailProvider,
+  openInjectedVerification,
+} from './helpers/customer-email-fixture.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import { eq } from 'drizzle-orm';
@@ -14,6 +19,7 @@ const canonical = 'http://192.168.1.122:3000';
 const supported = [canonical, 'http://127.0.0.1:3000', 'http://localhost:3000'];
 let f: Awaited<ReturnType<typeof accountingFixture>>;
 let app: FastifyInstance;
+const mail = new FakeEmailProvider();
 const cookies = (values: { name: string; value: string }[]) =>
   values
     .filter((c) => c.value)
@@ -62,7 +68,11 @@ beforeAll(async () => {
       APP_URL: canonical,
       DEV_ALLOWED_ORIGINS: supported.slice(1).join(','),
     }),
-    { database: { ...f.database, close: async () => {} }, logger: false },
+    {
+      database: { ...f.database, close: async () => {} },
+      emailProvider: mail,
+      logger: false,
+    },
   );
 }, 60000);
 afterAll(async () => {
@@ -180,8 +190,17 @@ describe('cross-module mutation origin regressions', () => {
           },
         });
         expect(result.statusCode).toBe(303);
-        const cookie = cookies(result.cookies);
-        const csrf = result.cookies.find(
+        const pending = await openInjectedVerification(app, result);
+        const verified = await app.inject({
+          method: 'POST',
+          url: pending.path,
+          headers: { origin },
+          cookies: pending.cookies,
+          payload: { csrf: pending.csrf, code: mail.last().code },
+        });
+        expect(verified.statusCode).toBe(303);
+        const cookie = cookies(verified.cookies);
+        const csrf = verified.cookies.find(
           (c) => c.name === 'lokka_customer_csrf',
         )!.value;
         expect(
@@ -332,6 +351,7 @@ describe('cross-module mutation origin regressions', () => {
         ...process.env,
         APP_RUNTIME: 'fastify',
         DATABASE_URL: f.url,
+        ...productionSmtpFixture,
         NODE_ENV: 'production',
         APP_URL: publicOrigin,
         TRUST_PROXY: 'true',
