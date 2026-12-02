@@ -1,6 +1,11 @@
 import type { FastifyReply } from 'fastify';
 import { getAssets } from '../../config/assets.js';
 
+export const adminJakartaTime = (date: Date | null) =>
+  date
+    ? date.toLocaleString('en-GB', { timeZone: 'Asia/Jakarta' }) + ' WIB'
+    : '—';
+
 /** Set only by existing DB session/CSRF hooks. No persisted roles or grants. */
 export interface InternalAdmin {
   id: string;
@@ -42,6 +47,7 @@ export const adminNavigation = [
         href: '/admin/fulfillment/shipments',
         area: 'shipments',
       },
+      { label: 'Customers', href: '/admin/customers', area: 'customers' },
     ],
   },
   {
@@ -106,6 +112,8 @@ function metadata(page: string, data: Record<string, unknown>) {
   const orderNumber =
     (data.order as { orderNumber: string } | undefined)?.orderNumber ?? 'Order';
   const values = (data.values ?? {}) as { id?: string };
+  const customerName =
+    (data.customer as { name: string } | undefined)?.name ?? 'Customer';
   const product = data.product as { id: string; name: string } | undefined;
   const pages: Record<
     string,
@@ -272,6 +280,22 @@ function metadata(page: string, data: Record<string, unknown>) {
       area: 'shipments',
       description: '',
       breadcrumbs: [{ label: 'Sales' }, { label: 'Shipments' }],
+    },
+    customers: {
+      title: 'Customers',
+      area: 'customers',
+      description: '',
+      breadcrumbs: [{ label: 'Sales' }, { label: 'Customers' }],
+    },
+    'customer-detail': {
+      title: customerName,
+      area: 'customers',
+      description: '',
+      breadcrumbs: [
+        { label: 'Sales' },
+        { label: 'Customers', href: '/admin/customers' },
+        { label: customerName },
+      ],
     },
     fulfillment: {
       title: 'LOKKA fulfillment origin',

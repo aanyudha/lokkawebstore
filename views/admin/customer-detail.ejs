@@ -1,0 +1,54 @@
+<div class="admin-content commercial-page">
+  <div class="order-detail-grid">
+    <section class="admin-section" aria-labelledby="customer-profile">
+      <h2 id="customer-profile">Customer profile</h2>
+      <dl>
+        <dt>Name</dt><dd><%= customer.name %></dd>
+        <dt>Email</dt><dd><%= customer.email %></dd>
+        <dt>Status</dt><dd><%= customerStatus[customer.status] %></dd>
+        <dt>Email verification</dt><dd><%= customer.emailVerifiedAt ? 'Verified' : 'Unverified' %></dd>
+        <dt>Verified at</dt><dd><%= localTime(customer.emailVerifiedAt) %></dd>
+        <dt>Registered</dt><dd><%= localTime(customer.createdAt) %></dd>
+        <dt>Last login</dt><dd><%= localTime(customer.lastLoginAt) %></dd>
+      </dl>
+    </section>
+    <section class="admin-section" aria-labelledby="customer-summary">
+      <h2 id="customer-summary">Customer summary</h2>
+      <dl>
+        <dt>Orders</dt><dd><%= customer.orderCount %></dd>
+        <dt>Paid orders</dt><dd><%= customer.paidOrderCount %></dd>
+        <dt>Lifetime spend</dt><dd><%= formatIdr(customer.lifetimeSpend) %></dd>
+        <dt>Average paid order value</dt><dd><%= averagePaidOrderValue === null ? '—' : formatIdr(averagePaidOrderValue) %></dd>
+        <dt>First order</dt><dd><%= localTime(customer.firstOrderAt) %></dd>
+        <dt>Last order</dt><dd><%= localTime(customer.lastOrderAt) %></dd>
+      </dl>
+    </section>
+  </div>
+  <section class="admin-section" aria-labelledby="purchase-history">
+    <h2 id="purchase-history">Purchase history</h2>
+    <% if (!listing.total) { %><p>This customer has not placed any webstore orders yet.</p>
+    <% } else if (!rows.length) { %><p>No orders were found on this page.</p>
+    <% } else { %>
+      <div class="table-scroll" tabindex="0" role="region" aria-label="Webstore purchase history">
+        <table>
+          <thead><tr><th scope="col">Order number</th><th scope="col">Date</th><th scope="col">Items</th><th scope="col">Order status</th><th scope="col">Payment</th><th scope="col">Fulfillment</th><th scope="col">Grand total</th><th scope="col">Action</th></tr></thead>
+          <tbody>
+            <% for (const row of rows) { %>
+              <tr>
+                <th scope="row"><%= row.orderNumber %></th>
+                <td><time datetime="<%= row.createdAt.toISOString() %>"><%= localTime(row.createdAt) %></time></td>
+                <td><%= row.itemCount %></td>
+                <td><%- include('../partials/admin/status-badge.ejs', { status: orderLabels[row.status] }) %></td>
+                <td><%= paymentLabels[row.paymentStatus] ?? 'No payment' %></td>
+                <td><%= shipmentLabels[row.shipmentStatus] ?? 'Not shipped' %><% if (row.courier) { %><br /><%= row.courier %><% if (row.tracking) { %> · <%= row.tracking %><% } %><% } %></td>
+                <td><%= formatIdr(row.grandTotal) %></td>
+                <td><a href="<%= adminOrdersPath %>/<%= encodeURIComponent(row.orderNumber) %>" aria-label="View order <%= row.orderNumber %>">View order</a></td>
+              </tr>
+            <% } %>
+          </tbody>
+        </table>
+      </div>
+    <% } %>
+    <% if (listing.total) { %><%- include('../partials/admin/list-pagination.ejs', { paginationLabel: 'Purchase history pages' }) %><% } %>
+  </section>
+</div>

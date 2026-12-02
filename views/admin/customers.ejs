@@ -1,0 +1,37 @@
+<div class="admin-content">
+  <form method="get" action="<%= url %>" class="form-stack order-filters" role="search" aria-label="Search customers">
+    <label>Search customers
+      <input type="search" name="q" maxlength="200" value="<%= listing?.q ?? '' %>" placeholder="Customer name or email" />
+    </label>
+    <label>Customer filter
+      <select name="status">
+        <% for (const [key, label] of filters) { %><option value="<%= key %>" <%= filter === key ? 'selected' : '' %>><%= label %></option><% } %>
+      </select>
+    </label>
+    <div><button type="submit">Apply filters</button> <a href="<%= url %>">Clear</a></div>
+  </form>
+  <% if (error) { %><p role="alert"><%= error %></p><% } %>
+  <% if (listing && !rows.length) { %><p><%= listing.q ? 'No customers match this search.' : 'No customers found.' %></p><% } %>
+  <% if (rows.length) { %>
+    <div class="table-scroll" tabindex="0" role="region" aria-label="Registered customers">
+      <table>
+        <thead><tr><th scope="col">Customer</th><th scope="col">Email</th><th scope="col">Registered</th><th scope="col">Email verification</th><th scope="col">Last login</th><th scope="col">Orders</th><th scope="col">Paid orders</th><th scope="col">Lifetime spend</th><th scope="col">Last order</th><th scope="col">Action</th></tr></thead>
+        <tbody>
+          <% for (const row of rows) { %>
+            <tr>
+              <th scope="row"><%= row.name %><br /><small><%= customerStatus[row.status] %></small></th>
+              <td><%= row.email %></td>
+              <td><time datetime="<%= row.createdAt.toISOString() %>"><%= localTime(row.createdAt) %></time></td>
+              <td><%= row.emailVerifiedAt ? 'Verified' : 'Unverified' %></td>
+              <td><%= localTime(row.lastLoginAt) %></td>
+              <td><%= row.orderCount %></td><td><%= row.paidOrderCount %></td><td><%= formatIdr(row.lifetimeSpend) %></td>
+              <td><%= localTime(row.lastOrderAt) %></td>
+              <td><a href="<%= url %>/<%= row.id %>" aria-label="View <%= row.name %>">View</a></td>
+            </tr>
+          <% } %>
+        </tbody>
+      </table>
+    </div>
+  <% } %>
+  <% if (listing && listing.total) { %><%- include('../partials/admin/list-pagination.ejs', { paginationLabel: 'Customer pages' }) %><% } %>
+</div>

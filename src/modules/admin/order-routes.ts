@@ -8,6 +8,7 @@ import {
   orderFilters,
   orderLabels,
   paymentLabels,
+  shipmentLabels,
 } from '../orders/back-office.js';
 import { t } from '../../i18n/translator.js';
 import type { PaymentReadiness } from '../payments/config.js';
@@ -17,6 +18,7 @@ import {
   validWebOrderNumber,
   type AdminPage,
 } from './shipment-actions.js';
+import { adminJakartaTime } from './presentation.js';
 
 const route = '/orders';
 const orderStatus = {
@@ -25,11 +27,6 @@ const orderStatus = {
   CANCELLED: 'Cancelled',
   COMPLETED: 'Completed',
 };
-const shipmentLabels = { SHIPPED: 'Shipped', DELIVERED: 'Delivered' };
-const localTime = (date: Date | null) =>
-  date
-    ? date.toLocaleString('en-GB', { timeZone: 'Asia/Jakarta' }) + ' WIB'
-    : '—';
 
 export async function registerOrderAdmin(
   app: FastifyInstance,
@@ -44,7 +41,7 @@ export async function registerOrderAdmin(
     paymentLabels,
     shipmentLabels,
     formatIdr,
-    localTime,
+    localTime: adminJakartaTime,
   };
   await app.register(async (secure) => {
     secure.addHook('onRequest', async (_request, reply) => {

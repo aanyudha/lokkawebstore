@@ -99,6 +99,7 @@ const filterStatuses = {
   cancelled: 'CANCELLED',
 } as const;
 export const adminOrdersPath = '/admin/orders';
+export const shipmentLabels = { SHIPPED: 'Shipped', DELIVERED: 'Delivered' };
 const webstore = eq(orders.source, 'WEBSTORE');
 
 function needsReview(db: Pick<Database['db'], 'select'>) {

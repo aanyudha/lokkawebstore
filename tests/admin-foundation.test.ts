@@ -116,12 +116,11 @@ describe('admin presentation boundaries', () => {
       '/admin/reports/12-month-plan',
       '/admin/settings/fulfillment',
       '/admin/settings/homepage',
+      '/admin/customers',
     ])
       expect(nav).toContain(`href="${path}"`);
-    expect(nav.match(/href=/g)).toHaveLength(17);
-    expect(nav).not.toMatch(
-      /Customers|Story|Lookbook|Legal|Tax|SMEXPO|User Management/,
-    );
+    expect(nav.match(/href=/g)).toHaveLength(18);
+    expect(nav).not.toMatch(/Story|Lookbook|Legal|Tax|SMEXPO|User Management/);
     expect(response.body).toContain('aria-controls="admin-sidebar"');
     expect(response.body).toContain('aria-expanded="false"');
   });
