@@ -151,6 +151,9 @@
       "code": "Verification code",
       "submit": "Verify",
       "resend": "Resend code",
+      "resendCountdown": "Resend code in {{seconds}}s",
+      "cooldownRemaining": "You can request another code in {{seconds}} seconds.",
+      "refreshResend": "Refresh to check whether you can resend.",
       "restart": "Sign in to get a new code",
       "expired": "The code has expired. Sign in to get a new code.",
       "inactive": "This verification is no longer available. Sign in to get a new code.",
@@ -158,7 +161,7 @@
       "attempts": "Too many attempts. Request a new code.",
       "cooldown": "Please wait before requesting another code.",
       "csrf": "The verification request could not be confirmed. Reload the page and try again.",
-      "deliveryFailed": "We couldn’t send the code. Wait a minute, then request another code."
+      "deliveryFailed": "We couldn't send the verification email. Please try again when resend becomes available."
     },
     "error": {
       "formTitle": "Please check the form.",

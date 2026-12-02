@@ -1,4 +1,4 @@
-import { beforeAll, afterAll, describe, expect, it } from 'vitest';
+import { beforeAll, afterAll, describe, expect, it, vi } from 'vitest';
 import { randomBytes } from 'node:crypto';
 import { count, eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
@@ -12,6 +12,8 @@ import {
   vendors,
 } from '../src/db/schema/index.js';
 import { safeReturnPath } from '../src/modules/customer/validation.js';
+import { readEmailConfig } from '../src/modules/email/config.js';
+import { SmtpEmailProvider } from '../src/modules/email/providers.js';
 
 import { hashToken, token } from '../src/modules/auth/service.js';
 import {
@@ -21,6 +23,7 @@ import {
 import {
   FakeEmailProvider,
   openInjectedVerification,
+  productionSmtpFixture,
 } from './helpers/customer-email-fixture.js';
 
 const mail = new FakeEmailProvider();
@@ -439,6 +442,10 @@ describe('customer email verification safeguards', () => {
     const previous = mail.last().code;
     const cooldown = await verificationPost(pending);
     expect(cooldown.statusCode).toBe(429);
+    expect(Number(cooldown.headers['retry-after'])).toBeGreaterThanOrEqual(59);
+    expect(cooldown.body).toMatch(
+      /You can request another code in (59|60) seconds/,
+    );
     const row = await storedChallenge(pending.cookies.lokka_customer_verify);
     for (let attempt = 0; attempt < 5; attempt++)
       expect(
@@ -604,11 +611,26 @@ describe('customer email verification safeguards', () => {
     } finally {
       mail.fail = false;
     }
-    expect(pending.page.body).toContain('Kode gagal dikirim');
+    expect(pending.page.body).toContain(
+      'Email verifikasi belum berhasil dikirim',
+    );
+    expect(pending.page.body).not.toContain('Kami telah mengirim kode');
+    expect(pending.page.body).toMatch(/Kirim ulang kode dalam (59|60) dtk/);
     expect(pending.page.body).not.toContain('synthetic-smtp-secret');
     const row = await storedChallenge(pending.cookies.lokka_customer_verify);
     expect(row.deliveredAt).toBeNull();
     expect((await storedCustomer(address)).emailVerifiedAt).toBeNull();
+    await db()
+      .update(challenges)
+      .set({ lastSentAt: new Date(Date.now() - 30_000) })
+      .where(eq(challenges.id, row.id));
+    const early = await verificationPost(pending);
+    expect(early.statusCode).toBe(429);
+    expect(early.headers['retry-after']).toBe('30');
+    expect(early.body).toContain(
+      'Anda dapat meminta kode baru dalam 30 detik.',
+    );
+    expect(early.body).toContain('Email verifikasi belum berhasil dikirim');
     await db()
       .update(challenges)
       .set({ lastSentAt: new Date(Date.now() - 61_000) })
@@ -627,5 +649,86 @@ describe('customer email verification safeguards', () => {
     expect(
       (await verificationPost(resent, mail.last().code)).headers.location,
     ).toBe('/id/akun');
+  });
+
+  it('records delivery only when the mocked relay accepts the intended address', async () => {
+    const config = readEmailConfig(productionSmtpFixture, 'test');
+    if (config.provider !== 'smtp') throw new Error('SMTP setup expected');
+    const transport = {
+      verify: vi.fn().mockResolvedValue(true),
+      sendMail: vi.fn(),
+    };
+    const smtpApp = await buildApp(
+      readEnv({
+        ...process.env,
+        DATABASE_URL: fixture.url,
+        NODE_ENV: 'test',
+        APP_URL: origin,
+      }),
+      {
+        database: { ...fixture.database, close: async () => {} },
+        logger: false,
+        emailProvider: new SmtpEmailProvider(config, transport),
+      },
+    );
+    try {
+      for (const outcome of [
+        'accepted',
+        'rejected',
+        'other',
+        'EAUTH',
+        'ECONNECTION',
+        'ETIMEDOUT',
+      ]) {
+        const email = `smtp-${outcome.toLowerCase()}@example.test`;
+        transport.sendMail.mockReset();
+        if (['accepted', 'rejected', 'other'].includes(outcome)) {
+          transport.sendMail.mockResolvedValue({
+            accepted:
+              outcome === 'accepted'
+                ? [email]
+                : outcome === 'other'
+                  ? ['other@example.test']
+                  : [],
+            rejected: outcome === 'rejected' ? [email] : [],
+            response: outcome === 'rejected' ? '550 refused' : '250 accepted',
+            messageId: '<ignored@example.test>',
+          });
+        } else {
+          transport.sendMail.mockRejectedValue(
+            Object.assign(new Error('private'), { code: outcome }),
+          );
+        }
+        const url = '/account/register';
+        const opened = await smtpApp.inject(url);
+        const csrf = opened.cookies.find(
+          (cookie) => cookie.name === 'lokka_customer_login_csrf',
+        )!.value;
+        const response = await smtpApp.inject({
+          method: 'POST',
+          url,
+          headers: { origin },
+          cookies: { lokka_customer_login_csrf: csrf },
+          payload: {
+            csrf,
+            name: 'SMTP fixture',
+            email,
+            password,
+            confirmPassword: password,
+          },
+        });
+        const pending = await openInjectedVerification(smtpApp, response);
+        const row = await storedChallenge(
+          pending.cookies.lokka_customer_verify,
+        );
+        expect(transport.sendMail).toHaveBeenCalledTimes(1);
+        expect(Boolean(row.deliveredAt)).toBe(outcome === 'accepted');
+        expect(pending.page.body.includes('We sent a code')).toBe(
+          outcome === 'accepted',
+        );
+      }
+    } finally {
+      await smtpApp.close();
+    }
   });
 });

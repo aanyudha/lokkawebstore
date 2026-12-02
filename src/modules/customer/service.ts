@@ -127,6 +127,35 @@ export function createCustomerAuth(db: Database['db']) {
     return customer.emailVerifiedAt ? 'LOGIN_VERIFY' : 'REGISTER_VERIFY';
   }
 
+  async function sendAvailableAt(
+    reader: Pick<Database['db'], 'select'>,
+    customerId: string,
+    purpose: VerificationPurpose,
+    now: number,
+  ) {
+    const recent = await reader
+      .select({
+        lastSentAt: challenges.lastSentAt,
+        purpose: challenges.purpose,
+      })
+      .from(challenges)
+      .where(
+        and(
+          eq(challenges.customerId, customerId),
+          gt(challenges.lastSentAt, new Date(now - SEND_WINDOW_MS)),
+        ),
+      )
+      .orderBy(desc(challenges.lastSentAt))
+      .limit(SEND_LIMIT);
+    const last = recent.find((entry) => entry.purpose === purpose);
+    const oldest = recent[SEND_LIMIT - 1];
+    return Math.max(
+      now,
+      last ? +last.lastSentAt + SEND_COOLDOWN_MS : now,
+      oldest ? +oldest.lastSentAt + SEND_WINDOW_MS : now,
+    );
+  }
+
   async function issue(
     tx: CustomerTransaction,
     customer: CustomerRecord,
@@ -135,25 +164,7 @@ export function createCustomerAuth(db: Database['db']) {
   ) {
     const now = new Date();
     const purpose = purposeFor(customer);
-    const recent = await tx
-      .select({
-        lastSentAt: challenges.lastSentAt,
-        purpose: challenges.purpose,
-      })
-      .from(challenges)
-      .where(
-        and(
-          eq(challenges.customerId, customer.id),
-          gt(challenges.lastSentAt, new Date(+now - SEND_WINDOW_MS)),
-        ),
-      )
-      .orderBy(desc(challenges.lastSentAt))
-      .limit(SEND_LIMIT);
-    const last = recent.find((entry) => entry.purpose === purpose);
-    if (
-      recent.length >= SEND_LIMIT ||
-      (last && +now - +last.lastSentAt < SEND_COOLDOWN_MS)
-    )
+    if ((await sendAvailableAt(tx, customer.id, purpose, +now)) > +now)
       throw new FormError('form', 'account.verify.cooldown');
     await tx
       .delete(challenges)
@@ -289,7 +300,13 @@ export function createCustomerAuth(db: Database['db']) {
         );
       if (!row || Boolean(row.emailVerifiedAt) !== (purpose === 'LOGIN_VERIFY'))
         return null;
-      return row;
+      const resendAvailableAt = await sendAvailableAt(
+        db,
+        row.challenge.customerId,
+        purpose,
+        Date.now(),
+      );
+      return { ...row, resendAvailableAt };
     },
 
     async markDelivered(id: string) {

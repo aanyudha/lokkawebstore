@@ -30,6 +30,7 @@
     "admin:create": "tsx src/modules/auth/create-admin.ts",
     "test:browser": "playwright test",
     "test:production": "node --test tests/production/*.test.mjs",
+    "email:verify-smtp": "node dist/modules/email/verify-smtp.js",
     "owner:import": "tsx src/db/import-owner.ts"
   },
   "dependencies": {

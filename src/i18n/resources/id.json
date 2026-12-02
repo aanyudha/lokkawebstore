@@ -151,6 +151,9 @@
       "code": "Kode verifikasi",
       "submit": "Verifikasi",
       "resend": "Kirim ulang kode",
+      "resendCountdown": "Kirim ulang kode dalam {{seconds}} dtk",
+      "cooldownRemaining": "Anda dapat meminta kode baru dalam {{seconds}} detik.",
+      "refreshResend": "Muat ulang untuk memeriksa apakah kode bisa dikirim ulang.",
       "restart": "Masuk untuk mendapatkan kode baru",
       "expired": "Kode telah kedaluwarsa. Masuk untuk mendapatkan kode baru.",
       "inactive": "Verifikasi ini tidak lagi tersedia. Masuk untuk mendapatkan kode baru.",
@@ -158,7 +161,7 @@
       "attempts": "Terlalu banyak percobaan. Minta kode baru.",
       "cooldown": "Tunggu sebelum meminta kode lain.",
       "csrf": "Permintaan verifikasi tidak dapat dikonfirmasi. Muat ulang halaman, lalu coba lagi.",
-      "deliveryFailed": "Kode gagal dikirim. Tunggu satu menit, lalu minta kode baru."
+      "deliveryFailed": "Email verifikasi belum berhasil dikirim. Silakan coba lagi setelah pengiriman ulang tersedia."
     },
     "error": {
       "formTitle": "Periksa formulir.",

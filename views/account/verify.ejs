@@ -3,12 +3,17 @@
     <section class="account-aside">
       <img src="/images/brand/lokka-logo.webp" alt="LOKKA" width="140" height="70" class="account-logo" />
       <h1 class="account-heading"><%= t(page === 'verifyEmail' ? 'account.verify.emailTitle' : 'account.verify.loginTitle') %></h1>
-      <% if (canVerify && message !== 'deliveryFailed') { %>
+      <% if (canVerify && deliveryAccepted) { %>
         <p class="account-lead"><%= t('account.verify.sent', { email: maskedEmail }) %></p>
       <% } %>
     </section>
     <section class="account-panel">
-      <% if (message) { %>
+      <% if (deliveryFailed) { %>
+        <p class="account-error" role="status"><%= t('account.verify.deliveryFailed') %></p>
+      <% } %>
+      <% if (message === 'cooldown' && resendSecondsRemaining > 0) { %>
+        <p class="account-error" id="verification-error" data-resend-notice="<%= t('account.verify.cooldownRemaining', { seconds: '{seconds}' }) %>"><%= t('account.verify.cooldownRemaining', { seconds: resendSecondsRemaining }) %></p>
+      <% } else if (message) { %>
         <div class="account-error" id="verification-error" role="alert"><%= t('account.verify.' + message) %></div>
       <% } %>
       <% if (canVerify) { %>
@@ -26,8 +31,14 @@
       <% if (canResend) { %>
         <form method="post" action="<%= action %>/resend" class="account-alt">
           <input type="hidden" name="csrf" value="<%= verifyCsrf %>" />
-          <button class="btn" type="submit"><%= t('account.verify.resend') %></button>
+          <button class="btn" type="submit" data-resend-delay-ms="<%= resendDelayMs %>"
+            data-resend-label="<%= t('account.verify.resend') %>"
+            data-resend-countdown="<%= t('account.verify.resendCountdown', { seconds: '{seconds}' }) %>"
+            <% if (resendSecondsRemaining > 0) { %>disabled<% } %>><%= resendSecondsRemaining > 0 ? t('account.verify.resendCountdown', { seconds: resendSecondsRemaining }) : t('account.verify.resend') %></button>
         </form>
+        <% if (resendSecondsRemaining > 0) { %>
+          <noscript><p class="account-alt"><a href="<%= action %>"><%= t('account.verify.refreshResend') %></a></p></noscript>
+        <% } %>
       <% } else { %>
         <p class="account-alt"><a href="<%= restart %>"><%= t('account.verify.restart') %></a></p>
       <% } %>

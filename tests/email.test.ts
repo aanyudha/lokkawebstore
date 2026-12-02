@@ -37,8 +37,18 @@ it('rejects console and incomplete SMTP settings at production startup', () => {
 it('passes single-recipient branded plain text to a mocked SMTP transport', async () => {
   const config = readEmailConfig(productionSmtpFixture, 'production');
   if (config.provider !== 'smtp') throw new Error('SMTP setup expected');
-  const sendMail = vi.fn().mockResolvedValue({});
-  const service = new EmailService(new SmtpEmailProvider(config, { sendMail }));
+  const sendMail = vi.fn().mockResolvedValue({
+    accepted: ['customer@example.test'],
+    rejected: [],
+    response: '250 accepted',
+    messageId: '<untrusted@example.test>',
+  });
+  const report = vi.fn();
+  const verify = vi.fn().mockResolvedValue(true);
+  const smtp = new SmtpEmailProvider(config, { sendMail, verify }, report);
+  expect(await smtp.verify()).toBe(true);
+  expect(sendMail).not.toHaveBeenCalled();
+  const service = new EmailService(smtp);
   expect(
     await service.sendVerification({
       to: 'customer@example.test',
@@ -52,11 +62,74 @@ it('passes single-recipient branded plain text to a mocked SMTP transport', asyn
     to: { name: '', address: 'customer@example.test' },
     subject: 'Kode verifikasi login LOKKA',
     text: expect.stringContaining('Kode berlaku selama 10 menit.'),
+    messageId: expect.stringMatching(/^<[\da-f-]+@example\.test>$/),
   });
+  expect(report).toHaveBeenLastCalledWith(
+    'info',
+    expect.objectContaining({
+      smtpResponseCode: 250,
+      deliveryStage: 'accepted',
+      acceptedCount: 1,
+      rejectedCount: 0,
+      messageId: sendMail.mock.calls[0]?.[0].messageId,
+    }),
+    'Customer verification email accepted by SMTP',
+  );
   expect(JSON.stringify(sendMail.mock.calls)).not.toContain(
     productionSmtpFixture.SMTP_PASSWORD,
   );
 });
+
+it.each([
+  ['EAUTH', 'AUTH PLAIN secret-payload', 535, 'submission_failed'],
+  ['ECONNECTION', 'CONN', undefined, 'submission_failed'],
+  ['ETIMEDOUT', 'CONN', undefined, 'submission_failed'],
+  ['EENVELOPE', 'RCPT TO', 550, 'recipient_rejected'],
+] as const)(
+  'reports %s using safe SMTP metadata',
+  async (code, command, responseCode, deliveryStage) => {
+    const config = readEmailConfig(productionSmtpFixture, 'production');
+    if (config.provider !== 'smtp') throw new Error('SMTP setup expected');
+    const sensitive = 'secret-payload 123321 customer@example.test';
+    const error = Object.assign(new Error(sensitive), {
+      code,
+      command,
+      responseCode,
+      response: sensitive,
+    });
+    const report = vi.fn();
+    const smtp = new SmtpEmailProvider(
+      config,
+      {
+        sendMail: vi.fn().mockRejectedValue(error),
+        verify: vi.fn().mockRejectedValue(error),
+      },
+      report,
+    );
+    expect(await smtp.verify()).toBe(false);
+    const service = new EmailService(smtp);
+    expect(
+      await service.sendVerification({
+        to: 'customer@example.test',
+        code: '123321',
+        locale: 'en',
+        purpose: 'LOGIN_VERIFY',
+      }),
+    ).toBe(false);
+    expect(report).toHaveBeenLastCalledWith(
+      'warn',
+      expect.objectContaining({
+        errorCode: code,
+        smtpCommand: code === 'EAUTH' ? 'AUTH' : command,
+        smtpResponseCode: responseCode,
+        deliveryStage,
+      }),
+      expect.any(String),
+    );
+    for (const value of ['secret-payload', '123321', 'customer@example.test'])
+      expect(JSON.stringify(report.mock.calls)).not.toContain(value);
+  },
+);
 
 it('localizes login messages and suppresses transport exception details', async () => {
   const mail = new FakeEmailProvider();

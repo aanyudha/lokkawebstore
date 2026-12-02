@@ -164,8 +164,6 @@ export async function registerCustomer(
     const { to, purpose, code } = challenge;
     if (await email.sendVerification({ to, purpose, code, locale })) {
       await auth.markDelivered(challenge.id);
-    } else {
-      app.log.warn('Customer verification email delivery failed');
     }
     reply.setCookie(VERIFY_COOKIE, challenge.flowToken, {
       ...cookies,
@@ -190,11 +188,13 @@ export async function registerCustomer(
     locale: LocaleCode,
     page: VerifyPage,
     message?: string,
+    rateLimitSeconds = 0,
   ) => {
     const raw = request.cookies[VERIFY_COOKIE];
     const pending = await auth.pending(raw, verificationPages[page]);
     const challenge = pending?.challenge;
-    const expired = challenge && +challenge.expiresAt <= Date.now();
+    const now = Date.now();
+    const expired = challenge && +challenge.expiresAt <= now;
     const usable = Boolean(
       challenge &&
       !expired &&
@@ -206,13 +206,25 @@ export async function registerCustomer(
         ? `${local.slice(0, Math.min(3, local.length - 1))}***@${domain}`
         : '';
     const returnTo = safeReturnPath(challenge?.returnTo);
+    const resendDelayMs = Math.max(
+      0,
+      (pending?.resendAvailableAt ?? now) - now,
+      rateLimitSeconds * 1000,
+    );
+    const resendSecondsRemaining = Math.ceil(resendDelayMs / 1000);
+    if (reply.statusCode === 429 && resendSecondsRemaining > 0)
+      reply.header('Retry-After', resendSecondsRemaining);
     return render(reply, locale, page, {
       page,
       action: paths[locale][page],
       verifyCsrf: raw && usable ? verificationCsrf(raw) : '',
       maskedEmail,
+      deliveryAccepted: Boolean(challenge?.deliveredAt),
+      deliveryFailed: usable && !challenge?.deliveredAt,
       canVerify: usable && Boolean(challenge?.attemptsRemaining),
       canResend: usable,
+      resendDelayMs,
+      resendSecondsRemaining,
       restart:
         paths[locale].login +
         (returnTo ? `?returnTo=${encodeURIComponent(returnTo)}` : ''),
@@ -224,9 +236,7 @@ export async function registerCustomer(
             : 'inactive'
           : challenge?.attemptsRemaining === 0
             ? 'attempts'
-            : !challenge?.deliveredAt
-              ? 'deliveryFailed'
-              : null),
+            : null),
     });
   };
 
@@ -420,6 +430,20 @@ export async function registerCustomer(
           `${path}/resend`,
           {
             config: { rateLimit: { max: 8, timeWindow: '15 minutes' } },
+            errorHandler(error, request, reply) {
+              // The limiter can reject the request before Fastify parses the form.
+              if (error.statusCode !== 429 || !request.cookies[VERIFY_COOKIE])
+                throw error;
+              const retry = Number(reply.getHeader('retry-after')) || 0;
+              return verificationPage(
+                request,
+                reply.code(429),
+                locale,
+                page,
+                'cooldown',
+                retry,
+              );
+            },
           },
           async (request, reply) => {
             const raw = request.cookies[VERIFY_COOKIE];

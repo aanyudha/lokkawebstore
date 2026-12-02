@@ -164,6 +164,7 @@ for (const locale of ['en', 'id'] as const) {
       )[0]!;
     try {
       await app.listen({ host: env.host, port: 3012 });
+      await page.clock.install();
       await page.setViewportSize({ width: 375, height: 812 });
       await page.goto(env.appUrl + register);
       for (const [field, value] of Object.entries({
@@ -181,6 +182,23 @@ for (const locale of ['en', 'id'] as const) {
       expect(await cookies()).toContain('lokka_customer_verify');
       expect(await cookies()).not.toContain('lokka_customer');
       expect((await getCustomer()).emailVerifiedAt).toBeNull();
+      const resend = page.locator('[data-resend-delay-ms]');
+      const countdown = id ? 'Kirim ulang kode dalam ' : 'Resend code in ';
+      const suffix = id ? ' dtk' : 's';
+      await expect(resend).toBeVisible();
+      await expect(resend).toBeDisabled();
+      await expect(resend).toHaveText(
+        new RegExp(`^${countdown}(59|60)${suffix}$`),
+      );
+      await page.clock.fastForward(30_000);
+      await expect(resend).toBeDisabled();
+      await expect(resend).toHaveText(
+        new RegExp(`^${countdown}(28|29|30)${suffix}$`),
+      );
+      await page.clock.fastForward(31_000);
+      await expect(resend).toBeEnabled();
+      await expect(resend).toHaveText(id ? 'Kirim ulang kode' : 'Resend code');
+      expect(mail.messages).toHaveLength(1);
       const code = mail.last().code;
       await submitBrowserCode(
         page,

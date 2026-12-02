@@ -3,6 +3,36 @@ import './styles/main.css';
 // Asset readiness marker
 document.documentElement.dataset.assets = 'ready';
 
+const resend = document.querySelector<HTMLButtonElement>(
+  '[data-resend-delay-ms]',
+);
+if (resend?.disabled) {
+  const deadline = performance.now() + Number(resend.dataset.resendDelayMs);
+  const notice = document.querySelector<HTMLElement>('[data-resend-notice]');
+  const countdown = resend.dataset.resendCountdown ?? '';
+  const label = resend.dataset.resendLabel ?? '';
+  const update = () => {
+    const remainingMs = Math.max(0, deadline - performance.now());
+    const seconds = Math.ceil(remainingMs / 1000);
+    resend.disabled = seconds > 0;
+    resend.textContent = seconds
+      ? countdown.replace('{seconds}', String(seconds))
+      : label;
+    if (notice) {
+      notice.hidden = seconds === 0;
+      notice.textContent =
+        notice.dataset.resendNotice?.replace('{seconds}', String(seconds)) ??
+        '';
+    }
+    if (seconds > 0)
+      window.setTimeout(
+        update,
+        Math.max(1, remainingMs - (seconds - 1) * 1000),
+      );
+  };
+  update();
+}
+
 // Navigate separately from the same-origin payment form submission.
 const paymentRedirect = document.querySelector<HTMLAnchorElement>(
   '[data-payment-redirect]',

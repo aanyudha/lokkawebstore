@@ -333,7 +333,14 @@ export async function buildApp(
     if (env.doku && payments) await registerPaymentNotifications(app, payments);
     if (database.db) {
       const emailProvider =
-        options.emailProvider ?? createEmailProvider(env.email, env.nodeEnv);
+        options.emailProvider ??
+        createEmailProvider(
+          env.email,
+          env.nodeEnv,
+          (level, fields, message) => {
+            app.log[level](fields, message);
+          },
+        );
       await registerCustomer(
         app,
         database.db,
