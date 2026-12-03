@@ -1,4 +1,5 @@
 import './styles/main.css';
+import './event-campaign.js';
 
 // Asset readiness marker
 document.documentElement.dataset.assets = 'ready';

@@ -1,0 +1,64 @@
+<div class="admin-content event-editor">
+  <%- include('../partials/form-error.ejs') %>
+  <% if (event) { %>
+    <div class="admin-section-header"><%- include('../partials/admin/status-badge.ejs', {status:event.status}) %>
+      <% if (event.status !== 'published') { %><form method="post" action="<%= url %>/<%= event.id %>/publish"><input type="hidden" name="csrf" value="<%= csrf %>" /><button>Publish</button></form>
+      <% } else { %><form method="post" action="<%= url %>/<%= event.id %>/archive"><input type="hidden" name="csrf" value="<%= csrf %>" /><button class="button-danger">Archive</button></form><% } %>
+    </div>
+  <% } %>
+  <form class="form-stack" method="post" action="<%= url %><%= event ? '/' + event.id : '' %>">
+    <input type="hidden" name="csrf" value="<%= csrf %>" />
+    <% for (const [heading, fields] of [
+      ['Basic information', [['titleEn','Title (EN)',120], ['titleId','Title (ID)',120], ['announcementEn','Short announcement (EN)',140], ['announcementId','Short announcement (ID)',140], ['slug','URL slug',150]]],
+      ['Event details', [['descriptionEn','Description (EN)',5000,'textarea'], ['descriptionId','Description (ID)',5000,'textarea']]],
+      ['Location', [['venueName','Venue',100,'text',true], ['venueDetail','Location detail',160], ['openingHours','Opening hours (include WIB where relevant)',100], ['booth','Booth',80], ['mapsUrl','Directions URL (HTTPS)',2048,'url']]],
+      ['Schedule (WIB)', [['startsAt','Event starts',null,'datetime-local',true], ['endsAt','Event ends',null,'datetime-local',true], ['displayFrom','Announcement visible from',null,'datetime-local'], ['displayUntil','Announcement visible until',null,'datetime-local']]],
+      ['Display and event image', [['displayPriority','Priority (higher appears first)',null,'number'], ['ctaLabelEn','Directions label (EN)',40], ['ctaLabelId','Directions label (ID)',40], ['imageAltEn','Event image description (EN)',250], ['imageAltId','Event image description (ID)',250]]],
+      ['Campaign dialog', [['popupHeadlineEn','Headline (EN)',100], ['popupHeadlineId','Headline (ID)',100], ['popupBodyEn','Body (EN)',360,'textarea'], ['popupBodyId','Body (ID)',360,'textarea'], ['popupCtaLabelEn','Event link label (EN)',40], ['popupCtaLabelId','Event link label (ID)',40], ['popupDelaySeconds','Delay in seconds',null,'number']]],
+    ]) { %>
+      <fieldset class="form-stack admin-form-grid"><legend><%= heading %></legend>
+      <% if (heading === 'Schedule (WIB)') { %><p>Blank start shows the announcement at publication. Blank end leaves it visible until archived.</p><% } %>
+      <% if (heading === 'Campaign dialog') { %>
+        <p>Optional. Shows after the delay on storefront browsing pages. Save and upload media before selecting it for a live campaign.</p>
+        <label class="check-label"><input type="checkbox" name="popupEnabled" <%= values.popupEnabled === true || values.popupEnabled === 'on' ? 'checked' : '' %> /> Enable campaign dialog</label>
+        <label>Media type<select name="popupMediaType"><% for (const value of ['none','image','video']) { %><option value="<%= value %>" <%= values.popupMediaType === value ? 'selected' : '' %>><%= ({none:'Text only',image:'Image',video:'Video'})[value] %></option><% } %></select></label>
+        <label>Frequency<select name="popupFrequency"><% for (const value of ['day','session','always']) { %><option value="<%= value %>" <%= values.popupFrequency === value ? 'selected' : '' %>><%= ({day:'Once per day (WIB)',session:'Once per tab session',always:'Every eligible page visit'})[value] %></option><% } %></select></label>
+      <% } %>
+      <% for (const [name, label, max, type = 'text', required] of fields) { %>
+        <label><%= label %>
+          <% if (type === 'textarea') { %><textarea name="<%= name %>" maxlength="<%= max %>"><%= values[name] ?? '' %></textarea>
+          <% } else { %><input name="<%= name %>" type="<%= type %>" value="<%= values[name] ?? ({ displayPriority:0, popupDelaySeconds:3 })[name] ?? '' %>" <% if (max) { %>maxlength="<%= max %>"<% } %> <%= required ? 'required' : '' %> <% if (type === 'number') { %>min="<%= name === 'popupDelaySeconds' ? 3 : -10000 %>" max="<%= name === 'popupDelaySeconds' ? 30 : 10000 %>"<% } %> /><% } %>
+        </label>
+      <% } %>
+      </fieldset>
+    <% } %>
+    <button><%= event ? 'Save changes' : 'Create draft' %></button>
+  </form>
+  <% if (event) { %>
+    <section class="admin-section" aria-labelledby="event-media-heading">
+      <h2 id="event-media-heading">Media uploads</h2>
+      <p>Images accept JPG, PNG or WebP. Video accepts MP4 up to 20 seconds. Each file may be up to 10 MB.</p>
+      <div class="commercial-grid">
+      <% for (const [slot, label, exists] of [['event-image','Event image',event.image], ['popup-image','Campaign image',event.popupImage], ['popup-video','Campaign video',event.popupVideoKey]]) { %>
+        <div class="admin-card">
+          <h3><%= label %></h3>
+          <% if (exists) { %><p><a href="<%= mediaUrl(slot) %>">Open current media</a></p><% } %>
+          <form method="post" action="<%= url %>/<%= event.id %>/media/<%= slot %>" enctype="multipart/form-data" class="form-stack">
+            <input type="hidden" name="csrf" value="<%= csrf %>" />
+            <label><%= label %><input type="file" name="media" required accept="<%= slot === 'popup-video' ? 'video/mp4' : 'image/jpeg,image/png,image/webp' %>" /></label>
+            <button class="secondary"><%= exists ? 'Replace' : 'Upload' %> <%= label.toLowerCase() %></button>
+          </form>
+          <% if (exists) { %><form method="post" action="<%= url %>/<%= event.id %>/media/<%= slot %>/remove"><input type="hidden" name="csrf" value="<%= csrf %>" /><button class="button-danger">Remove <%= label.toLowerCase() %></button></form><% } %>
+        </div>
+      <% } %>
+      </div>
+    </section>
+    <section class="admin-section" aria-labelledby="event-preview-heading">
+      <h2 id="event-preview-heading">Campaign preview</h2>
+      <p>Preview the saved copy and media. <a href="<%= url %>/<%= event.id %>/edit?lang=en#event-preview-heading">English</a> &middot; <a href="<%= url %>/<%= event.id %>/edit?lang=id#event-preview-heading">Indonesian</a></p>
+      <div class="event-campaign event-campaign-preview">
+        <%- include('../partials/event-campaign-content.ejs', {campaign:preview, preview:true}) %>
+      </div>
+    </section>
+  <% } else { %><p>Save the draft to upload media and preview the campaign.</p><% } %>
+</div>

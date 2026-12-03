@@ -1,0 +1,20 @@
+<main id="main" class="event-detail">
+  <article class="event-detail-layout<%= imageUrl ? ' event-detail-with-image' : '' %>">
+    <div class="event-detail-copy">
+      <header>
+        <p class="event-detail-kicker"><%= locale === 'id' ? 'Acara' : 'Event' %></p>
+        <h1><%= eventTitle %></h1>
+        <p class="event-detail-date"><%= date %></p>
+      </header>
+      <div class="event-detail-location">
+        <strong><%= event.venueName %></strong>
+        <% if (event.venueDetail) { %><span><%= event.venueDetail %></span><% } %>
+        <% if (event.booth) { %><span><%= locale === 'id' ? 'Stan' : 'Booth' %> <%= event.booth %></span><% } %>
+        <% if (event.openingHours) { %><span><%= locale === 'id' ? 'Jam buka' : 'Opening hours' %>: <%= event.openingHours %></span><% } %>
+      </div>
+      <p class="event-detail-description"><%= eventDescription %></p>
+      <% if (event.mapsUrl) { %><a class="event-detail-directions" href="<%= event.mapsUrl %>" rel="noreferrer"><%= directions %> <span aria-hidden="true">&#8599;</span></a><% } %>
+    </div>
+    <% if (imageUrl) { %><figure class="event-detail-image"><img src="<%= imageUrl %>/card.webp" srcset="<%= imageUrl %>/card.webp 800w, <%= imageUrl %>/detail.webp 1600w" sizes="(max-width: 720px) 92vw, 42vw" width="<%= event.image.width %>" height="<%= event.image.height %>" alt="<%= imageAlt || '' %>" decoding="async" /></figure><% } %>
+  </article>
+</main>

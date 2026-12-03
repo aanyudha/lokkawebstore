@@ -101,6 +101,11 @@ export const adminNavigation = [
     items: [
       { label: 'Homepage', href: '/admin/settings/homepage', area: 'homepage' },
       {
+        label: 'Events & Announcements',
+        href: '/admin/settings/events',
+        area: 'events',
+      },
+      {
         label: 'Fulfillment',
         href: '/admin/settings/fulfillment',
         area: 'fulfillment',
@@ -158,6 +163,24 @@ function metadata(page: string, data: Record<string, unknown>) {
       description: 'Manage the storefront hero image.',
       area: 'homepage',
       breadcrumbs: [{ label: 'Settings' }, { label: 'Homepage' }],
+    },
+    events: {
+      title: 'Events & Announcements',
+      description: 'Schedule storefront announcements and editorial campaigns.',
+      area: 'events',
+      breadcrumbs: [{ label: 'Settings' }, { label: 'Events & Announcements' }],
+      action: { label: 'New event', href: '/admin/settings/events/new' },
+    },
+    'event-form': {
+      title: data.event ? 'Edit event' : 'New event',
+      description:
+        'Manage bilingual event details, timing, and campaign media.',
+      area: 'events',
+      breadcrumbs: [
+        { label: 'Settings' },
+        { label: 'Events & Announcements', href: '/admin/settings/events' },
+        { label: data.event ? 'Edit event' : 'New event' },
+      ],
     },
     dashboard: {
       title: 'Dashboard',

@@ -28,6 +28,9 @@ import { registerFinanceAdmin } from './finance-routes.js';
 import { renderAdmin, renderAdminError } from './presentation.js';
 import { registerHomepageAdmin } from './homepage-routes.js';
 import type { HomepageHero } from '../storefront/hero.js';
+import { registerEventAdmin } from './event-routes.js';
+import type { StorefrontEvents } from '../storefront/events.js';
+
 const body = (request: FastifyRequest) => (request.body ?? {}) as Form;
 export async function registerAdmin(
   app: FastifyInstance,
@@ -36,6 +39,7 @@ export async function registerAdmin(
   env: AppEnv,
   storage: CatalogImageStorage,
   hero: HomepageHero,
+  events: StorefrontEvents,
 ) {
   const auth = createAuth(db);
   const operations = createCatalogOperations(db, storage);
@@ -136,12 +140,13 @@ export async function registerAdmin(
             ![
               '/admin/products/:id/images',
               '/admin/settings/homepage',
+              '/admin/settings/events/:id/media/:slot',
             ].includes(request.routeOptions.url ?? '')
           )
             return renderAdminError(
               reply,
               403,
-              'Multipart is only accepted for image uploads.',
+              'Multipart is only accepted for media uploads.',
               request.internalAdmin,
               request.cookies.lokka_admin_csrf,
             );
@@ -176,6 +181,7 @@ export async function registerAdmin(
             ...data,
           });
         registerHomepageAdmin(protectedRoutes, hero, page);
+        registerEventAdmin(protectedRoutes, events, page);
         registerFulfillmentAdmin(protectedRoutes, db, page);
         await registerOrderAdmin(
           protectedRoutes,

@@ -29,6 +29,7 @@ RUN npx tsc -p tsconfig.build.json \
 FROM node:24-alpine AS runtime
 WORKDIR /app
 ENV NODE_ENV=production
+RUN apk add --no-cache ffmpeg
 
 # Image-level provenance only; not copied into /app. No remote URLs or secrets.
 ARG LOKKA_GIT_COMMIT=unavailable

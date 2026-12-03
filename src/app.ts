@@ -7,7 +7,7 @@ import rateLimit from '@fastify/rate-limit';
 import fastifyStatic from '@fastify/static';
 import view from '@fastify/view';
 import ejs from 'ejs';
-import { resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import type { AppEnv } from './config/env.js';
 import { createDatabase } from './db/client.js';
 import { registerRoutes } from './routes/index.js';
@@ -35,6 +35,9 @@ import type { Database } from './db/client.js';
 import { createOriginValidator } from './security/origin.js';
 import { createHomepageHero } from './modules/storefront/hero.js';
 import type { ImageSize } from './modules/catalog/storage.js';
+import { createStorefrontEvents } from './modules/storefront/events.js';
+import { createEventMedia } from './modules/storefront/event-media.js';
+import { registerStorefrontEvents } from './modules/storefront/event-public.js';
 export async function buildApp(
   env: AppEnv,
   options: {
@@ -319,6 +322,15 @@ export async function buildApp(
     const catalog = database.db
       ? createCatalog(database.db, storage)
       : undefined;
+    const events = database.db
+      ? createStorefrontEvents(
+          database.db,
+          createEventMedia(join(storage.root, 'events'), () =>
+            app.log.warn('Event media cleanup failed.'),
+          ),
+        )
+      : undefined;
+    if (events) registerStorefrontEvents(app, events, env);
     // Reset asset cache after build
     resetAssets();
     const provider = env.doku
@@ -384,7 +396,15 @@ export async function buildApp(
       });
     if (catalog && database.db) {
       await registerCatalog(app, catalog, storage, env);
-      await registerAdmin(app, database.db, catalog, env, storage, hero!);
+      await registerAdmin(
+        app,
+        database.db,
+        catalog,
+        env,
+        storage,
+        hero!,
+        events!,
+      );
       await registerPos(app, database.db, env, storage);
     }
     return app;

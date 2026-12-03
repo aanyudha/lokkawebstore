@@ -1,0 +1,4 @@
+<dialog class="event-campaign" aria-modal="true" aria-labelledby="event-campaign-title" data-event-campaign="<%= eventCampaign.id %>" data-version="<%= eventCampaign.version %>" data-delay="<%= eventCampaign.delay %>" data-frequency="<%= eventCampaign.frequency %>" data-until="<%= eventCampaign.until ?? '' %>">
+  <form method="dialog" class="event-campaign-close"><button autofocus><%= eventCampaign.close %> <span aria-hidden="true">&times;</span></button></form>
+  <%- include('event-campaign-content.ejs', {campaign:eventCampaign, preview:false}) %>
+</dialog>

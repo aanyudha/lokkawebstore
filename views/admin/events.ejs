@@ -1,0 +1,24 @@
+<div class="admin-content">
+  <%- include('../partials/form-error.ejs') %>
+  <form method="get" action="<%= url %>" class="admin-toolbar" role="search" aria-label="Search events">
+    <label>Search events<input type="search" name="q" value="<%= listing.q %>" maxlength="200" placeholder="Title, venue or slug" /></label>
+    <label>Filter<select name="filter">
+    <% for (const filterKey of eventFilters) { %><option value="<%= filterKey %>" <%= filterKey === filter ? 'selected' : '' %>><%= ({ all:'All', published:'Published', draft:'Draft', archived:'Archived', visible:'Currently visible', scheduled:'Scheduled', expired:'Expired' })[filterKey] %></option><% } %>
+    </select></label>
+    <div class="admin-toolbar-actions"><button>Search</button><a href="<%= url %>">Clear</a></div>
+  </form>
+  <% if (!rows.length) { %><%- include('../partials/admin/empty-state.ejs', { heading:'No events found', message:'Try another filter or create an event.' }) %><% } else { %>
+  <div class="table-scroll" tabindex="0" role="region" aria-label="Storefront events"><table>
+    <thead><tr><th scope="col">Status</th><th scope="col">Event</th><th scope="col">Venue</th><th scope="col">Event dates (WIB)</th><th scope="col">Announcement (WIB)</th><th scope="col">Priority</th><th scope="col">Updated (WIB)</th><th scope="col">Action</th></tr></thead>
+    <tbody><% for (const row of rows) { %><tr>
+      <td><%- include('../partials/admin/status-badge.ejs', { status: row.status }) %></td>
+      <th scope="row"><%= row.titleEn || row.titleId || row.slug %><small class="admin-muted"><%= row.slug %></small></th><td><%= row.venueName %></td>
+      <td><%= jakartaInput(row.startsAt).replace('T', ' ') %><br /><%= jakartaInput(row.endsAt).replace('T', ' ') %></td>
+      <td><%= row.displayFrom ? jakartaInput(row.displayFrom).replace('T', ' ') : 'On publication' %><br /><%= row.displayUntil ? jakartaInput(row.displayUntil).replace('T', ' ') : 'No expiry' %></td>
+      <td><%= row.displayPriority %></td><td><%= jakartaInput(row.updatedAt).replace('T', ' ') %></td>
+      <td><a href="<%= url %>/<%= row.id %>/edit">Edit</a></td>
+    </tr><% } %></tbody>
+  </table></div>
+  <% } %>
+  <%- include('../partials/admin/list-pagination.ejs') %>
+</div>

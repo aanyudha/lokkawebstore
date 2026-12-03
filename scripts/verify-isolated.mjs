@@ -73,6 +73,23 @@ const mode = process.argv[2];
 const e6 = mode === 'e6' || mode === 'e6-focused';
 const e5 = mode === 'e5' || e6;
 const modes = {
+  events: [
+    ['node', ['scripts/verify-payment-migrations.mjs']],
+    [
+      'npm',
+      [
+        'test',
+        '--',
+        '--maxWorkers=1',
+        'tests/storefront-events.test.ts',
+        'tests/admin-foundation.test.ts',
+      ],
+    ],
+    [
+      'npm',
+      ['run', 'test:browser', '--', 'tests/browser/storefront-events.spec.ts'],
+    ],
+  ],
   'pre-order-focused': [
     ['npm', ['run', 'test:browser', '--', 'tests/browser/pre-orders.spec.ts']],
     ['node', ['scripts/verify-payment-migrations.mjs']],
@@ -233,7 +250,7 @@ const modes = {
 const commands = modes[e5 ? 'e4' : mode];
 if (!commands)
   throw new Error(
-    'Use focused, unit, production, browser, webbrowser, audit, customer-email, pre-order-focused, e4, e5, e6, e6-focused, e6-smoke, shipping or payment.',
+    'Use focused, unit, production, browser, webbrowser, audit, customer-email, events, pre-order-focused, e4, e5, e6, e6-focused, e6-smoke, shipping or payment.',
   );
 let created = false;
 const before = await fingerprint();
@@ -248,6 +265,8 @@ const extraBefore = before.facts.filter(({ table }) =>
 ).length;
 const emailTable = 'public.customer_email_challenges';
 const emailBefore = before.facts.some(({ table }) => table === emailTable);
+const eventsTable = 'public.storefront_events';
+const eventsBefore = before.facts.some(({ table }) => table === eventsTable);
 const preOrderTables = new Set(
   [
     'pre_order_counters',
@@ -262,7 +281,11 @@ const preOrderBefore = before.facts.filter(({ table }) =>
 ).length;
 if (
   inventoryAudit &&
-  (before.facts.length - extraBefore - Number(emailBefore) - preOrderBefore !==
+  (before.facts.length -
+    extraBefore -
+    Number(emailBefore) -
+    preOrderBefore -
+    Number(eventsBefore) !==
     39 ||
     extraBefore === 1 ||
     (preOrderBefore !== 0 && preOrderBefore !== preOrderTables.size))
@@ -301,7 +324,8 @@ try {
           (name) =>
             (extraBefore > 0 || !e4Tables.has(name)) &&
             (emailBefore || name !== emailTable) &&
-            (preOrderBefore > 0 || !preOrderTables.has(name)),
+            (preOrderBefore > 0 || !preOrderTables.has(name)) &&
+            (eventsBefore || name !== eventsTable),
         );
       if (
         expected.length !== before.facts.length ||

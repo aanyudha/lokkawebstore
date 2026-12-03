@@ -24,8 +24,11 @@
   <body>
     <a class="skip-link" href="#main">Skip to content</a>
     <% if (!admin) { %><%- include('../partials/header.ejs') %><% } %>
+    <% const hasEventSurface = !admin && (typeof status !== 'number' || status < 400); %>
+    <% if (hasEventSurface && typeof eventAnnouncement !== 'undefined' && eventAnnouncement) { %><%- include('../partials/event-announcement.ejs') %><% } %>
     <%- body %>
     <% if (!admin) { %><%- include('../partials/footer.ejs') %><% } %>
+    <% if (hasEventSurface && typeof eventCampaign !== 'undefined' && eventCampaign) { %><%- include('../partials/event-campaign.ejs') %><% } %>
     <% if (typeof jsonLd !== 'undefined' && jsonLd) { %><script type="application/ld+json"><%- jsonLd %></script><% } %>
   </body>
 </html>

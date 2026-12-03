@@ -32,7 +32,7 @@ const history = readMigrationFiles({ migrationsFolder: 'drizzle' }).map(
   }),
 );
 assert.deepEqual(
-  journal.entries.slice(-6).map((entry) => entry.tag),
+  journal.entries.slice(-7).map((entry) => entry.tag),
   [
     '0012_webstore_payments',
     '0013_webstore_checkout',
@@ -40,6 +40,7 @@ assert.deepEqual(
     '0015_manual_fulfillment',
     '0016_customer_email_verification',
     '0017_pre_orders',
+    '0018_storefront_events',
   ],
 );
 const historical = mkdtemp(join(tmpdir(), 'lokka-audit-'));
@@ -96,12 +97,13 @@ try {
       'pre_order_items',
       'pre_order_payments',
       'pre_order_invoices',
+      'storefront_events',
     ])
       assert.equal(
         (await rows(`SELECT to_regclass('public.${table}') AS name`))[0]?.name,
         table,
       );
-    console.log('Fresh lineage through 0017: PASS');
+    console.log('Fresh lineage through 0018: PASS');
   });
   const historicalEntries = journal.entries.slice(0, -1);
   for (const { tag } of historicalEntries) {
@@ -113,7 +115,7 @@ try {
   }
   const journalPath = join(meta, '_journal.json');
   files.push(journalPath);
-  for (const last of [13, 14, 15, 16]) {
+  for (const last of [13, 14, 15, 16, 17]) {
     const entries = historicalEntries.slice(0, last + 1);
     await writeFile(journalPath, JSON.stringify({ ...journal, entries }));
     await disposable(async (db, rows) => {
@@ -153,6 +155,18 @@ try {
         await rows(`INSERT INTO customer_email_challenges
           (customer_id, purpose, flow_token_hash, code_hash, return_to, expires_at, attempts_remaining, last_sent_at)
           SELECT id, 'REGISTER_VERIFY', repeat('a', 64), repeat('b', 64), '/account', now() + interval '10 min', 5, now() FROM customers`);
+      if (last === 17) {
+        assert.deepEqual(
+          await rows(
+            "SELECT to_regclass('public.storefront_events') AS events",
+          ),
+          [{ events: null }],
+        );
+        await rows(`INSERT INTO homepage_hero (id, storage_key, source_storage_key, source_format, width, height)
+          VALUES ('homepage', 'migration-hero', 'migration-source', 'png', 1200, 900)`);
+        await rows(`INSERT INTO pre_orders (po_number, customer_id, customer_name_snapshot, customer_email_snapshot, agreed_total, deposit_required, created_by)
+          SELECT 'PO-20000101-000001', customers.id, customers.name, customers.email, 4000000, 1500000, admin_users.id FROM customers CROSS JOIN admin_users`);
+      }
       const read = async () => ({
         customers: await rows('SELECT * FROM customers'),
         sessions: await rows('SELECT * FROM customer_sessions'),
@@ -160,6 +174,12 @@ try {
         attempts: await rows('SELECT * FROM payment_attempts'),
         notifications: await rows('SELECT * FROM payment_notifications'),
         ledger: await rows('SELECT * FROM financial_transactions'),
+        ...(last === 17
+          ? {
+              homepage: await rows('SELECT * FROM homepage_hero'),
+              preOrders: await rows('SELECT * FROM pre_orders'),
+            }
+          : {}),
         ...(last >= 15
           ? {
               fulfillments: await rows('SELECT * FROM order_fulfillments'),
@@ -192,14 +212,24 @@ try {
           await rows('SELECT * FROM customer_email_challenges'),
           [],
         );
-      assert.deepEqual(await rows('SELECT * FROM pre_orders'), []);
+      if (last < 17)
+        assert.deepEqual(await rows('SELECT * FROM pre_orders'), []);
+      assert.deepEqual(await rows('SELECT * FROM storefront_events'), []);
       console.log(
         `Upgrade from 00${last} preserved existing customer, session, order, payment, ledger and applicable fulfillment data: PASS`,
       );
       const after = await read();
+      if (last === 17)
+        await rows(`INSERT INTO storefront_events (slug, title_en, title_id, announcement_en, announcement_id, description_en, description_id, venue_name, starts_at, ends_at, created_by, updated_by)
+        SELECT 'migration-event','Event','Acara','Event','Acara','Details','Rincian','Studio',now(),now(),id,id FROM admin_users`);
+      const eventRows = await rows('SELECT * FROM storefront_events');
       await migrate(db, { migrationsFolder: 'drizzle' });
       assert.deepEqual(await rows(historySql), history);
       assert.deepEqual(await read(), after);
+      assert.deepEqual(
+        await rows('SELECT * FROM storefront_events'),
+        eventRows,
+      );
       console.log('Migration replay was a no-op: PASS');
     });
   }

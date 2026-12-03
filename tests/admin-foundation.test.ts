@@ -116,11 +116,12 @@ describe('admin presentation boundaries', () => {
       '/admin/reports/12-month-plan',
       '/admin/settings/fulfillment',
       '/admin/settings/homepage',
+      '/admin/settings/events',
       '/admin/customers',
       '/admin/pre-orders',
     ])
       expect(nav).toContain(`href="${path}"`);
-    expect(nav.match(/href=/g)).toHaveLength(19);
+    expect(nav.match(/href=/g)).toHaveLength(20);
     expect(nav).not.toMatch(/Story|Lookbook|Legal|Tax|SMEXPO|User Management/);
     expect(response.body).toContain('aria-controls="admin-sidebar"');
     expect(response.body).toContain('aria-expanded="false"');
@@ -161,6 +162,8 @@ describe('admin presentation boundaries', () => {
       ['/admin/finance/income-expense', '/admin/finance/income-expense'],
       ['/admin/finance/overhead', '/admin/finance/overhead'],
       ['/admin/settings/fulfillment', '/admin/settings/fulfillment'],
+      ['/admin/settings/events', '/admin/settings/events'],
+      ['/admin/settings/events/new', '/admin/settings/events'],
     ];
     for (const [url, active] of pages) {
       const response = await get(url);

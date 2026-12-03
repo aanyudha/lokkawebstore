@@ -1,5 +1,6 @@
 import './styles/admin.css';
 import './styles/investor-report.css';
+import './styles/event-campaign.css';
 
 document.documentElement.dataset.assets = 'ready';
 const sidebar = document.querySelector<HTMLElement>('#admin-sidebar');

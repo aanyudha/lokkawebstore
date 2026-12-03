@@ -1398,3 +1398,93 @@ export const financialTransactions = pgTable(
     ),
   ],
 );
+
+export type StorefrontEventImage = {
+  storageKey: string;
+  sourceStorageKey: string;
+  sourceFormat: string;
+  width: number;
+  height: number;
+};
+export const storefrontEvents = pgTable(
+  'storefront_events',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    slug: text('slug').notNull().unique(),
+    status: text('status', { enum: ['draft', 'published', 'archived'] })
+      .notNull()
+      .default('draft'),
+    titleEn: text('title_en').notNull(),
+    titleId: text('title_id').notNull(),
+    announcementEn: text('announcement_en').notNull(),
+    announcementId: text('announcement_id').notNull(),
+    descriptionEn: text('description_en').notNull(),
+    descriptionId: text('description_id').notNull(),
+    venueName: text('venue_name').notNull(),
+    venueDetail: text('venue_detail'),
+    openingHours: text('opening_hours'),
+    booth: text('booth'),
+    mapsUrl: text('maps_url'),
+    ctaLabelEn: text('cta_label_en'),
+    ctaLabelId: text('cta_label_id'),
+    startsAt: timestamp('starts_at', { withTimezone: true }).notNull(),
+    endsAt: timestamp('ends_at', { withTimezone: true }).notNull(),
+    displayFrom: timestamp('display_from', { withTimezone: true }),
+    displayUntil: timestamp('display_until', { withTimezone: true }),
+    publishedAt: timestamp('published_at', { withTimezone: true }),
+    displayPriority: integer('display_priority').notNull().default(0),
+    image: jsonb('image').$type<StorefrontEventImage>(),
+    imageAltEn: text('image_alt_en'),
+    imageAltId: text('image_alt_id'),
+    popupEnabled: boolean('popup_enabled').notNull().default(false),
+    popupMediaType: text('popup_media_type', {
+      enum: ['none', 'image', 'video'],
+    })
+      .notNull()
+      .default('none'),
+    popupImage: jsonb('popup_image').$type<StorefrontEventImage>(),
+    popupVideoKey: uuid('popup_video_key'),
+    popupHeadlineEn: text('popup_headline_en'),
+    popupHeadlineId: text('popup_headline_id'),
+    popupBodyEn: text('popup_body_en'),
+    popupBodyId: text('popup_body_id'),
+    popupCtaLabelEn: text('popup_cta_label_en'),
+    popupCtaLabelId: text('popup_cta_label_id'),
+    popupFrequency: text('popup_frequency', {
+      enum: ['session', 'day', 'always'],
+    })
+      .notNull()
+      .default('day'),
+    popupDelaySeconds: integer('popup_delay_seconds').notNull().default(3),
+    presentationVersion: uuid('presentation_version').notNull().defaultRandom(),
+    createdBy: uuid('created_by')
+      .notNull()
+      .references(() => adminUsers.id),
+    updatedBy: uuid('updated_by')
+      .notNull()
+      .references(() => adminUsers.id),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (e) => [
+    index('storefront_events_primary_idx')
+      .on(e.displayPriority.desc(), e.publishedAt.desc(), e.id)
+      .where(sql`${e.status} = 'published'`),
+    check(
+      'storefront_events_status_ck',
+      sql`${e.status} in ('draft', 'published', 'archived') and (${e.status} <> 'published' or ${e.publishedAt} is not null)`,
+    ),
+    check(
+      'storefront_events_dates_ck',
+      sql`${e.endsAt} >= ${e.startsAt} and (${e.displayUntil} is null or ${e.displayFrom} is null or ${e.displayUntil} >= ${e.displayFrom})`,
+    ),
+    check(
+      'storefront_events_popup_ck',
+      sql`${e.popupMediaType} in ('none', 'image', 'video') and ${e.popupFrequency} in ('session', 'day', 'always') and ${e.popupDelaySeconds} between 3 and 30`,
+    ),
+  ],
+);

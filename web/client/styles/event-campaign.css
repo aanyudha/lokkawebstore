@@ -1,0 +1,70 @@
+.event-campaign {
+  width: min(calc(100% - 2rem), 34rem);
+  max-height: calc(100dvh - 2rem);
+  padding: 0;
+  border: 1px solid #d8d0c7;
+  border-radius: 4px;
+  background: #faf7f2;
+  color: #302922;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.event-campaign::backdrop {
+  background: rgb(31 26 23 / 48%);
+}
+.event-campaign-close {
+  display: flex;
+  justify-content: flex-end;
+  padding: 0.35rem 0.55rem;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #faf7f2;
+  border-bottom: 1px solid #e6dfd6;
+}
+.event-campaign-close button {
+  background: transparent;
+  color: inherit;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  min-height: 44px;
+  padding: 0.5rem;
+  font: inherit;
+  cursor: pointer;
+}
+.event-campaign-close button:hover {
+  border-color: #cbbeb0;
+}
+.event-campaign-media {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  max-height: 44dvh;
+  object-fit: contain;
+  background: #ece5db;
+}
+.event-campaign-copy {
+  padding: clamp(1.15rem, 4vw, 2rem);
+  overflow-wrap: anywhere;
+}
+.event-campaign-copy h2 {
+  margin: 0 0 0.4rem;
+  font-size: clamp(1.3rem, 4vw, 2.05rem);
+  line-height: 1.15;
+}
+.event-campaign-copy p {
+  margin: 0 0 0.7rem;
+}
+.event-campaign-context {
+  color: #62564b;
+}
+.event-campaign-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+}
+.event-campaign-preview {
+  margin-block: 0.75rem;
+  max-height: none;
+}

@@ -1,0 +1,12 @@
+<% if (campaign.mediaUrl && campaign.type === 'video') { %>
+  <video class="event-campaign-media" controls muted playsinline preload="<%= preview ? 'metadata' : 'none' %>" <% if (preview) { %>src="<%= campaign.mediaUrl %>"<% } else { %>data-event-src="<%= campaign.mediaUrl %>"<% } %>></video>
+<% } else if (campaign.mediaUrl && campaign.type === 'image') { %>
+  <img class="event-campaign-media" alt="" decoding="async" <% if (preview) { %>src="<%= campaign.mediaUrl %>"<% } else { %>data-event-src="<%= campaign.mediaUrl %>"<% } %> />
+<% } %>
+<div class="event-campaign-copy">
+  <h2 id="event-campaign-title"><%= campaign.headline %></h2>
+  <p class="event-campaign-context"><%= campaign.date %> &middot; <%= campaign.venue %></p>
+  <% if (campaign.body) { %><p><%= campaign.body %></p><% } %>
+  <% if (preview) { %><span class="event-campaign-cta"><%= campaign.cta %> <span aria-hidden="true">&rarr;</span></span>
+  <% } else { %><a class="event-campaign-cta" href="<%= campaign.href %>"><%= campaign.cta %> <span aria-hidden="true">&rarr;</span></a><% } %>
+</div>

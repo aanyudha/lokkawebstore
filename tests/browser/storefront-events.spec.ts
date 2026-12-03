@@ -1,0 +1,352 @@
+import { expect, test, type Page } from '@playwright/test';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import sharp from 'sharp';
+import {
+  eventBase,
+  eventFixture,
+  eventForm,
+  eventPassword,
+} from '../helpers/event-fixture.js';
+
+const eventPath = '/events/' + eventForm.slug;
+const admin = '/admin/settings/events';
+const campaign = {
+  ...eventForm,
+  popupEnabled: 'on',
+  popupHeadlineEn: 'See the collection in person',
+  popupHeadlineId: 'Lihat koleksinya langsung',
+  popupBodyEn: 'Meet the LOKKA team at the atrium.',
+  popupBodyId: 'Temui tim LOKKA di atrium.',
+};
+
+async function go(page: Page, path: string) {
+  const response = await page.goto(eventBase + path);
+  await expect(page.locator('html')).toHaveAttribute('data-assets', 'ready');
+  return response;
+}
+async function delay(page: Page) {
+  await page.clock.fastForward(3100);
+}
+const dialog = (page: Page) => page.locator('[data-event-campaign]');
+const strip = (page: Page) => page.locator('.event-announcement');
+
+test('Back Office creates and previews a bilingual announcement, then storefront renders the strip and detail at three sizes', async ({
+  page,
+}, info) => {
+  test.setTimeout(90000);
+  const f = await eventFixture();
+  const failures: string[] = [];
+  page.on('pageerror', (error) => failures.push(error.message));
+  page.on('response', (response) => {
+    if (
+      response.status() >= 400 &&
+      ['image', 'script', 'stylesheet'].includes(
+        response.request().resourceType(),
+      )
+    )
+      failures.push(response.url());
+  });
+  try {
+    await f.app.listen({ host: '127.0.0.1', port: 3076 });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await go(page, '/');
+    await expect(strip(page)).toHaveCount(0);
+    await page.screenshot({ path: info.outputPath('1440-no-event.png') });
+    await page.goto(eventBase + '/admin/login');
+    await page.getByLabel('Email', { exact: true }).fill(f.admin.email);
+    await page.getByLabel('Password', { exact: true }).fill(eventPassword);
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await page.goto(eventBase + admin + '/new');
+    const titleEn =
+      eventForm.titleEn +
+      ' — The December Exhibition and a Preview of the New Indonesian Collection';
+    for (const [name, value] of Object.entries({
+      ...campaign,
+      titleEn,
+      announcementEn:
+        campaign.announcementEn +
+        ' for a preview of the new December collection and a week of conversations at the Ground Floor Atrium.',
+    })) {
+      if (name === 'popupEnabled') continue;
+      await page.locator('[name="' + name + '"]').fill(value);
+    }
+    await page.getByRole('button', { name: 'Create draft' }).click();
+    await expect(page).toHaveURL(/\/settings\/events\/.+\/edit$/);
+    await expect(page.locator('.event-campaign-preview')).toContainText(
+      campaign.popupHeadlineEn,
+    );
+    const eventId = new URL(page.url()).pathname.split('/').at(-2)!;
+    await expect(page.locator('.status-badge').first()).toHaveText('draft');
+    await expect(page.getByRole('button', { name: 'Publish' })).toBeVisible();
+    expect((await page.request.get(eventBase + eventPath)).status()).toBe(404);
+    await page.getByRole('button', { name: 'Publish' }).click();
+    await expect(page.locator('.status-badge').first()).toHaveText('published');
+    expect((await f.events.get(eventId)).popupEnabled).toBe(false);
+    for (const viewport of [
+      { width: 1440, height: 900 },
+      { width: 1920, height: 1080 },
+      { width: 390, height: 844 },
+    ]) {
+      await page.setViewportSize(viewport);
+      for (const [home, path, title] of [
+        ['/', eventPath, titleEn],
+        ['/id', '/id/acara/' + eventForm.slug, eventForm.titleId],
+      ]) {
+        await go(page, home!);
+        await expect(strip(page)).toBeVisible();
+        await expect(dialog(page)).toHaveCount(0);
+        expect(
+          await strip(page).evaluate((node) =>
+            node.previousElementSibling?.matches('.site-header'),
+          ),
+        ).toBe(true);
+        expect(
+          await page.evaluate(() => document.documentElement.scrollWidth),
+        ).toBeLessThanOrEqual(viewport.width);
+        if (viewport.width === 390) {
+          const menu = page.locator('[data-menu-toggle]');
+          await menu.click();
+          await expect(page.locator('#mobile-drawer')).toBeVisible();
+          await page.keyboard.press('Escape');
+          await expect(page.locator('#mobile-drawer')).toBeHidden();
+        }
+        await page.screenshot({
+          path: info.outputPath(
+            viewport.width +
+              (home === '/id' ? '-id-strip.png' : '-en-strip.png'),
+          ),
+        });
+        await strip(page).getByRole('link').click();
+        await expect(page).toHaveURL(eventBase + path);
+        await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+          title!,
+        );
+        expect(
+          await page.evaluate(() => document.documentElement.scrollWidth),
+        ).toBeLessThanOrEqual(viewport.width);
+        await page.screenshot({
+          path: info.outputPath(
+            viewport.width +
+              (home === '/id' ? '-id-detail.png' : '-en-detail.png'),
+          ),
+        });
+      }
+    }
+    expect(failures).toEqual([]);
+  } finally {
+    await f.close();
+  }
+});
+
+test('image campaign is lazy, optional, localized, accessible and capped by session or WIB day', async ({
+  page,
+}, info) => {
+  test.setTimeout(75000);
+  const f = await eventFixture();
+  const rtl = new Date('2026-12-03T16:10:00Z');
+  try {
+    await f.app.listen({ host: '127.0.0.1', port: 3076 });
+    const image = await sharp({
+      create: { width: 480, height: 600, channels: 3, background: '#986f59' },
+    })
+      .png()
+      .toBuffer();
+    const settings = {
+      ...campaign,
+      popupMediaType: 'image',
+      popupFrequency: 'session',
+    };
+    const e = await f.events.save(settings, f.admin.id);
+    await f.events.changeMedia(e.id, 'popup-image', image, f.admin.id);
+    await f.events.changeStatus(e.id, 'published', f.admin.id);
+    await page.clock.install({ time: rtl });
+    await page.setViewportSize({ width: 390, height: 844 });
+    const mediaRequests: string[] = [];
+    page.on('request', (req) => {
+      if (req.url().includes('/media/events/')) mediaRequests.push(req.url());
+    });
+    await go(page, '/');
+    const focus = page.locator('.site-header .header-cart');
+    await focus.focus();
+    await expect(dialog(page)).toBeHidden();
+    expect(mediaRequests).toHaveLength(0);
+    await page.clock.fastForward(1200);
+    await expect(dialog(page)).toBeHidden();
+    await delay(page);
+    await expect(dialog(page)).toBeVisible();
+    await expect(dialog(page).getByRole('heading')).toHaveText(
+      campaign.popupHeadlineEn,
+    );
+    await expect
+      .poll(() =>
+        dialog(page)
+          .locator('img')
+          .evaluate((image: HTMLImageElement) => image.naturalWidth),
+      )
+      .toBeGreaterThan(0);
+    await expect(
+      dialog(page).getByRole('button', { name: 'Close' }),
+    ).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(dialog(page).getByRole('link')).toBeFocused();
+    expect((await dialog(page).boundingBox())!.width).toBeLessThan(390);
+    await page.screenshot({ path: info.outputPath('390-image-dialog.png') });
+    await dialog(page).getByRole('button', { name: 'Close' }).click();
+    await expect(dialog(page)).toBeHidden();
+    await expect(focus).toBeFocused();
+    await expect(strip(page)).toBeVisible();
+    await go(page, '/id/koleksi');
+    await delay(page);
+    await expect(dialog(page)).toBeHidden();
+    expect(mediaRequests).toHaveLength(1);
+    await f.events.save(
+      { ...settings, popupHeadlineId: 'Edisi kampanye terbaru' },
+      f.admin.id,
+      e.id,
+    );
+    await go(page, '/id');
+    await delay(page);
+    await expect(dialog(page).getByRole('heading')).toHaveText(
+      'Edisi kampanye terbaru',
+    );
+    await page.keyboard.press('Escape');
+    await expect(dialog(page)).toBeHidden();
+    await expect(strip(page)).toContainText(eventForm.announcementId);
+
+    await f.events.save(
+      { ...settings, popupFrequency: 'day' },
+      f.admin.id,
+      e.id,
+    );
+    await go(page, '/');
+    await delay(page);
+    await expect(dialog(page)).toBeVisible();
+    await page.keyboard.press('Escape');
+    await go(page, '/collections');
+    await delay(page);
+    await expect(dialog(page)).toBeHidden();
+    await page.clock.setSystemTime(new Date('2026-12-03T17:10:00Z'));
+    await go(page, '/');
+    await delay(page);
+    await expect(dialog(page)).toBeVisible();
+    await page.keyboard.press('Escape');
+
+    for (const path of [
+      '/cart',
+      '/cart/review',
+      '/account/orders/unknown/payment',
+      '/account/verify-email',
+      '/account/login/verify',
+      '/id/keranjang/review',
+      '/id/akun/verifikasi-email',
+      '/id/akun/masuk/verifikasi',
+      eventPath,
+      '/product/unknown',
+      '/not-found',
+    ]) {
+      await go(page, path);
+      await expect(dialog(page)).toHaveCount(0);
+    }
+    await f.events.save(
+      { ...settings, displayUntil: '2000-01-01T00:00' },
+      f.admin.id,
+      e.id,
+    );
+    await go(page, '/');
+    await delay(page);
+    await expect(strip(page)).toHaveCount(0);
+    await expect(dialog(page)).toHaveCount(0);
+    expect((await page.request.get(eventBase + eventPath)).status()).toBe(404);
+  } finally {
+    await f.close();
+  }
+});
+
+test('MP4 campaigns are normalized, served with ranges and do not autoplay for reduced motion', async ({
+  page,
+}, info) => {
+  test.setTimeout(90000);
+  const f = await eventFixture();
+  try {
+    await f.app.listen({ host: '127.0.0.1', port: 3076 });
+    const settings = {
+      ...campaign,
+      popupMediaType: 'video',
+      popupFrequency: 'always',
+    };
+    const e = await f.events.save(settings, f.admin.id);
+    await expect(
+      f.events.changeMedia(
+        e.id,
+        'popup-video',
+        Buffer.from('not an MP4'),
+        f.admin.id,
+      ),
+    ).rejects.toThrow('Choose an MP4');
+    const { stdout } = await promisify(execFile)(
+      'ffmpeg',
+      [
+        '-v',
+        'error',
+        '-f',
+        'lavfi',
+        '-i',
+        'color=c=tan:s=144x192:d=1',
+        '-c:v',
+        'libx264',
+        '-pix_fmt',
+        'yuv420p',
+        '-movflags',
+        'frag_keyframe+empty_moov',
+        '-f',
+        'mp4',
+        'pipe:1',
+      ],
+      { encoding: 'buffer' },
+    );
+    await f.events.changeMedia(e.id, 'popup-video', stdout, f.admin.id);
+    await f.events.changeStatus(e.id, 'published', f.admin.id);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.clock.install();
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await go(page, '/');
+    const video = dialog(page).locator('video');
+    await expect(video).not.toHaveAttribute('src');
+    await delay(page);
+    await expect(dialog(page)).toBeVisible();
+    await expect(video).toHaveAttribute('src', /video\.mp4$/);
+    await expect
+      .poll(() => video.evaluate((el: HTMLVideoElement) => el.readyState))
+      .toBeGreaterThan(0);
+    expect(
+      await video.evaluate((el: HTMLVideoElement) => ({
+        paused: el.paused,
+        muted: el.muted,
+        inline: el.playsInline,
+        controls: el.controls,
+      })),
+    ).toEqual({ paused: true, muted: true, inline: true, controls: true });
+    const src = (await video.getAttribute('src'))!;
+    const media = await page.request.get(eventBase + src, {
+      headers: { range: 'bytes=0-63' },
+    });
+    expect(media.status()).toBe(206);
+    expect((await media.body()).length).toBe(64);
+    expect(media.headers()['content-type']).toBe('video/mp4');
+    await page.screenshot({
+      path: info.outputPath('1440-video-dialog-reduced-motion.png'),
+    });
+    await page.keyboard.press('Escape');
+    await expect(dialog(page)).toBeHidden();
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await go(page, '/');
+    await delay(page);
+    await expect(dialog(page)).toBeVisible();
+    expect(await video.evaluate((el: HTMLVideoElement) => el.muted)).toBe(true);
+    await f.events.changeStatus(e.id, 'archived', f.admin.id);
+    expect((await page.request.get(eventBase + src)).status()).toBe(404);
+  } finally {
+    await f.close();
+  }
+});

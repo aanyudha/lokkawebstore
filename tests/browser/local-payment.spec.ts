@@ -11,12 +11,15 @@ import {
 } from '../../src/db/schema/index.js';
 import { createCartService } from '../../src/modules/cart/service.js';
 import { createCheckout } from '../../src/modules/checkout/service.js';
+import { createEventMedia } from '../../src/modules/storefront/event-media.js';
+import { createStorefrontEvents } from '../../src/modules/storefront/events.js';
 import {
   configureCheckoutShipping,
   reviewedCheckout,
   saveCheckoutAddress,
 } from '../helpers/checkout-fixture.js';
 import { storefrontNavigationFixture } from '../helpers/storefront-navigation-fixture.js';
+import { eventForm } from '../helpers/event-fixture.js';
 import {
   FakeEmailProvider,
   submitBrowserCode,
@@ -55,6 +58,20 @@ test('pays an existing order through the authenticated local checkout after opti
       await reviewedCheckout(f.db, customer, address.id, method.id),
     );
     expect(await f.db.$count(paymentAttempts)).toBe(0);
+    const events = createStorefrontEvents(
+      f.db,
+      createEventMedia('storage/tests/payment-event', () => {}),
+    );
+    const event = await events.save(
+      {
+        ...eventForm,
+        popupEnabled: 'on',
+        popupHeadlineEn: 'English campaign',
+        popupHeadlineId: 'Kampanye Indonesia',
+      },
+      f.admin.id,
+    );
+    await events.changeStatus(event.id, 'published', f.admin.id);
     const env = readEnv({
       ...process.env,
       DATABASE_URL: f.url,
@@ -81,8 +98,15 @@ test('pays an existing order through the authenticated local checkout after opti
       .getByLabel('Password', { exact: true })
       .fill('temporary-customer-password');
     await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await expect(
+      page.locator('input[autocomplete="one-time-code"]'),
+    ).toBeVisible();
+    await expect(page.locator('[data-event-campaign]')).toHaveCount(0);
     await submitBrowserCode(page, mail);
     await expect(page).toHaveURL(orderUrl);
+    expect((await page.goto(base + '/cart/review'))?.status()).toBe(200);
+    await expect(page.locator('[data-event-campaign]')).toHaveCount(0);
+    await page.goto(orderUrl);
     await expect(page.locator('[data-order-status]')).toHaveText(
       'Waiting for payment',
     );
@@ -95,6 +119,8 @@ test('pays an existing order through the authenticated local checkout after opti
     await expect(
       page.getByRole('heading', { name: 'Local payment checkout' }),
     ).toBeVisible();
+    await expect(page.locator('[data-event-campaign]')).toHaveCount(0);
+    await expect(page.locator('.event-announcement')).toBeVisible();
     await expect(
       page.getByText(order.orderNumber, { exact: true }),
     ).toBeVisible();
