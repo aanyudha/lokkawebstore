@@ -2,7 +2,7 @@
 <div class="admin-content">
 
 <%- include('../partials/form-error.ejs') %>
-<form method="post" action="/admin/categories<%= values.id ? '/' + values.id : '' %>" class="form-stack" aria-describedby="<%= error ? 'form-error' : '' %>">
+<form method="post" action="/admin/categories<%= values.id ? '/' + values.id : '' %>" class="form-stack admin-form-grid" aria-describedby="<%= error ? 'form-error' : '' %>">
 <input type="hidden" name="csrf" value="<%= csrf %>" />
 <label>Name<input name="name" required maxlength="150" value="<%= values.name || '' %>" />
 </label>

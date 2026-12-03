@@ -371,6 +371,7 @@ for (const publicOrigin of origins) {
       expect(await f.db.select().from(financialTransactions)).toHaveLength(0);
 
       await go('/admin/settings/fulfillment');
+      await page.getByText('Add fulfillment origin', { exact: true }).click();
       const originForm = page.locator(
         'form[action="/admin/settings/fulfillment"]',
       );
@@ -520,10 +521,15 @@ for (const publicOrigin of origins) {
         .locator('tr[data-manual-status="POSTED"]')
         .filter({ hasText: 'Origin QA expense' });
       await expenseRow.locator('[name="reason"]').fill('Origin QA void');
+      const voidResponse = page.waitForResponse(
+        (response) =>
+          response.request().method() === 'POST' &&
+          new URL(response.url()).pathname.endsWith('/void'),
+      );
       await expenseRow
         .getByRole('button', { name: 'Void entry', exact: true })
         .click();
-      await page.reload();
+      expect((await voidResponse).status()).toBe(303);
       await expect(
         page.locator('tr[data-manual-status="VOIDED"]'),
       ).toContainText('Origin QA void');

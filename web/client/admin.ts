@@ -15,6 +15,19 @@ const backdrop = document.querySelector<HTMLButtonElement>(
 const workspace = document.querySelector<HTMLElement>('[data-admin-workspace]');
 if (sidebar && trigger && closeButton && backdrop && workspace) {
   const compact = window.matchMedia('(max-width: 1023px)');
+  const navigation = sidebar.querySelector<HTMLElement>('.admin-sidebar-nav');
+  const activeLink = navigation?.querySelector<HTMLElement>(
+    '[aria-current="page"]',
+  );
+  const revealActiveLink = () => {
+    if (!navigation || !activeLink) return;
+    const viewport = navigation.getBoundingClientRect();
+    const link = activeLink.getBoundingClientRect();
+    if (link.top < viewport.top)
+      navigation.scrollTop += link.top - viewport.top - 8;
+    if (link.bottom > viewport.bottom)
+      navigation.scrollTop += link.bottom - viewport.bottom + 8;
+  };
   let open = false;
   const setOpen = (value: boolean, returnFocus = true) => {
     open = value && compact.matches;
@@ -27,6 +40,7 @@ if (sidebar && trigger && closeButton && backdrop && workspace) {
       sidebar.setAttribute('role', 'dialog');
       sidebar.setAttribute('aria-modal', 'true');
       closeButton.focus();
+      revealActiveLink();
     } else {
       sidebar.removeAttribute('role');
       sidebar.removeAttribute('aria-modal');
@@ -38,6 +52,7 @@ if (sidebar && trigger && closeButton && backdrop && workspace) {
     trigger.hidden = !compact.matches;
     closeButton.hidden = !compact.matches;
     setOpen(false, compact.matches && hadFocus);
+    if (!compact.matches) revealActiveLink();
   };
   trigger.addEventListener('click', () => setOpen(!open));
   closeButton.addEventListener('click', () => setOpen(false));

@@ -7,7 +7,7 @@
       <dl>
         <dt>Customer</dt><dd><a href="/admin/customers/<%= order.customerId %>"><%= order.customerName %></a></dd>
         <dt>Email</dt><dd><%= order.customerEmail %></dd><dt>Phone</dt><dd><%= order.customerPhone ?? '—' %></dd>
-        <dt>Status</dt><dd data-po-status><%= statusLabels[order.status] %></dd>
+        <dt>Status</dt><dd data-po-status><%- include('../partials/admin/status-badge.ejs', {status:statusLabels[order.status]}) %></dd>
         <dt>Target date</dt><dd><%= order.targetDate ?? '—' %></dd>
         <dt>Created</dt><dd><%= localTime(order.createdAt) %></dd>
         <% if (order.openedAt) { %><dt>Deposit requested</dt><dd><%= localTime(order.openedAt) %></dd><% } %>
@@ -67,7 +67,7 @@
     <% if (action) { %><form method="post" action="<%= path %>/<%= action[0] %>"><input type="hidden" name="csrf" value="<%= csrf %>" /><button type="submit"><%= action[1] %></button></form><% } %>
     <% if (['AWAITING_DEPOSIT','FINAL_INVOICE_ISSUED'].includes(order.status)) { %>
       <% const dp = order.status === 'AWAITING_DEPOSIT'; %>
-      <form method="post" action="<%= path %>/<%= dp ? 'deposit' : 'final-payment' %>" class="form-stack">
+      <form method="post" action="<%= path %>/<%= dp ? 'deposit' : 'final-payment' %>" class="form-stack admin-form-grid">
         <input type="hidden" name="csrf" value="<%= csrf %>" /><input type="hidden" name="requestId" value="<%= requestId %>" />
         <label>Amount (Rp)<input name="amount" value="<%= dp ? depositRemaining : balance %>" inputmode="numeric" pattern="[0-9]+" maxlength="19" required /></label>
         <label>Payment method<select name="method"><% for (const method of methods) { %><option value="<%= method %>"><%= method.replaceAll('_', ' ') %></option><% } %></select></label>
@@ -82,7 +82,7 @@
       <label>Payment instructions<textarea name="instructions" maxlength="1500"></textarea></label>
       <div><button type="submit">Issue final invoice</button></div>
     </form><% } %>
-    <% if (['DRAFT','AWAITING_DEPOSIT'].includes(order.status) && paid === 0n) { %><form method="post" action="<%= path %>/cancel"><input type="hidden" name="csrf" value="<%= csrf %>" /><button type="submit">Cancel unpaid pre-order</button></form>
+    <% if (['DRAFT','AWAITING_DEPOSIT'].includes(order.status) && paid === 0n) { %><form method="post" action="<%= path %>/cancel"><input type="hidden" name="csrf" value="<%= csrf %>" /><button type="submit" class="button-danger">Cancel unpaid pre-order</button></form>
     <% } else if (paid > 0n) { %><p>Payment has been received. Refund/reversal workflow is required for cancellation.</p><% } %>
   </section><% } %>
 </div>

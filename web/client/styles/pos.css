@@ -1,11 +1,11 @@
 /* ─── POS Design System ─────────────────────────────────── */
 .pos-ui {
-  --pos-ink: #1a1a2e;
-  --pos-muted: #6b7280;
-  --pos-line: #e5e7eb;
+  --pos-ink: #262421;
+  --pos-muted: #625d56;
+  --pos-line: #e5e0d9;
   --pos-accent: #765840;
   --pos-surface: #fff;
-  --pos-bg: #f3f4f6;
+  --pos-bg: #f6f4f1;
   --pos-success: #059669;
   --pos-danger: #dc2626;
   --pos-warning: #d97706;
@@ -183,14 +183,14 @@
 .pos-shell {
   display: flex;
   flex-direction: column;
-  height: 100vh;
+  height: 100dvh;
 }
 .pos-topbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   padding: 0 20px;
-  height: 52px;
+  min-height: 64px;
   background: var(--pos-ink);
   color: #fff;
   flex-shrink: 0;
@@ -249,8 +249,10 @@
 }
 .pos-register {
   display: grid;
-  grid-template-columns: 1fr 380px;
+  grid-template-columns: minmax(0, 1fr) 380px;
   height: 100%;
+  max-width: 1440px;
+  margin-inline: auto;
 }
 .pos-catalog-panel {
   display: flex;
@@ -828,8 +830,8 @@
 /* ─── Responsive ───────────────────────────────────────── */
 @media (max-width: 1024px) {
   .pos-register {
-    grid-template-columns: 1fr;
-    grid-template-rows: 1fr 300px;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) 300px;
   }
   .pos-catalog-panel {
     border-right: none;
@@ -868,7 +870,16 @@
 }
 @media (max-width: 480px) {
   .pos-register {
-    grid-template-rows: 1fr 260px;
+    grid-template-rows: minmax(0, 1fr) 260px;
+  }
+  .pos-topbar {
+    padding-inline: 12px;
+  }
+  .pos-topbar-right {
+    gap: 8px;
+  }
+  .pos-logout-form button {
+    min-height: 44px;
   }
   .pos-product-grid {
     grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));

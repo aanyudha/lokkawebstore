@@ -2,9 +2,10 @@
 <%- include('../partials/admin/list-search.ejs',{searchPath:'/admin/media',searchLabel:'Search products',searchPlaceholder:'Search products...'}) %>
 <% if (!images.length) { %>
 <div class="empty-state">
-<h2>No images on this product page</h2>
-<p>Search for a product or use the page links. Upload JPEG or PNG images from a product editor. Validated originals are retained privately and optimized WebP derivatives are generated for storefront delivery.</p>
-<p><a href="/admin/products" class="button">Go to Products</a></p>
+<span class="empty-state-icon"><%- include('../partials/admin/icon.ejs', {icon:'media'}) %></span>
+<div><h2>No product images found</h2>
+<p>Upload images from a Product page.</p>
+<a href="/admin/products" class="button secondary button-small">Go to Products</a></div>
 </div>
 <% } else { %>
 <p class="media-summary">Current page: <%= images.length %> product image<%= images.length === 1 ? '' : 's' %> across <%= products.length %> product<%= products.length === 1 ? '' : 's' %>.</p>
@@ -32,7 +33,7 @@
 </td>
 <td class="media-product">
 <a href="/admin/products/<%= image.productId %>/edit"><%= product?.name || 'Unknown product' %></a>
-<% if (product?.status) { %><span class="media-status"><%= product.status %></span><% } %>
+<% if (product?.status) { %><%- include('../partials/admin/status-badge.ejs', { status: product.status }) %><% } %>
 </td>
 <td class="media-primary"><%= image.isPrimary ? 'Yes' : 'No' %></td>
 <td class="media-source">

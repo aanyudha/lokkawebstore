@@ -155,6 +155,12 @@ test('commercial admin workflows and responsive visual review', async ({
     await expect(availability.getByRole('status')).toContainText(
       'Checkout has no shipping options',
     );
+    const addOrigin = page.getByText('Add fulfillment origin', { exact: true });
+    await expect(addOrigin.locator('xpath=ancestor::details')).toHaveJSProperty(
+      'open',
+      false,
+    );
+    await addOrigin.click();
     for (const [label, value] of [
       ['Origin name', 'Browser test origin'],
       ['Contact name', 'Test contact'],
@@ -163,9 +169,21 @@ test('commercial admin workflows and responsive visual review', async ({
       ['District', 'Test district'],
       ['City', 'Test city'],
       ['Province', 'Test province'],
-      ['Postal code', '00000'],
+      ['Postal code', '0000'],
     ])
       await page.getByLabel(label!, { exact: true }).fill(value!);
+    await page.getByRole('button', { name: 'Save fulfillment origin' }).click();
+    await expect(page.getByRole('alert')).toContainText(
+      'Use five postal-code digits.',
+    );
+    await expect(addOrigin.locator('xpath=ancestor::details')).toHaveJSProperty(
+      'open',
+      true,
+    );
+    await expect(page.getByLabel('Origin name', { exact: true })).toHaveValue(
+      'Browser test origin',
+    );
+    await page.getByLabel('Postal code', { exact: true }).fill('00000');
     await page.getByRole('button', { name: 'Save fulfillment origin' }).click();
     await expect(
       page.getByText('Browser test origin · Default', { exact: true }),
@@ -173,6 +191,14 @@ test('commercial admin workflows and responsive visual review', async ({
     const shipping = page.getByRole('region', {
       name: 'Checkout shipping methods',
     });
+    const addMethod = shipping.getByText('Add shipping method', {
+      exact: true,
+    });
+    await expect(addMethod.locator('xpath=ancestor::details')).toHaveJSProperty(
+      'open',
+      false,
+    );
+    await addMethod.click();
     await shipping.getByLabel('Method code', { exact: true }).fill('LOCAL');
     await shipping
       .getByLabel('Method name', { exact: true })

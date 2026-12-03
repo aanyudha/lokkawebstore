@@ -2,48 +2,46 @@
 <div class="admin-content" data-bulk-scope>
 <%- include('../partials/admin/list-search.ejs',{searchPath:'/admin/inventory',searchLabel:'Search inventory',searchPlaceholder:'Search inventory...'}) %>
 <%- include('../partials/admin/bulk-result.ejs') %>
-<p>Stock only. Create or edit products, variants, prices, HPP, categories and optional weight in Products.</p>
-<form method="post" action="/admin/inventory/bulk<%= listQuery %>" id="bulk-inventory" data-bulk-stock>
+<p class="admin-note">Low stock threshold: <strong><%= threshold %></strong> or less. Use Products for catalog, pricing and HPP updates.</p>
+<form method="post" action="/admin/inventory/bulk<%= listQuery %>" id="bulk-inventory" class="admin-bulk-bar" data-bulk-stock>
 <input type="hidden" name="csrf" value="<%= csrf %>" />
 <button name="action" value="save" data-bulk-save hidden>Save Selected quantities</button>
-<button name="action" value="unknown">Mark selected stock unknown</button>
+<button name="action" value="unknown" class="secondary">Mark selected stock unknown</button>
 <p>Save Selected uses the quantities entered in the table. Mark unknown cannot discard a positive recorded count.</p>
 <noscript><p>Use the individual Save buttons to confirm quantities without JavaScript.</p></noscript>
 </form>
 <% if (!inventory.length) { %><%- include('../partials/admin/empty-state.ejs', {heading:'No inventory matches this search',message:'Try another search, or add variants in Products.'}) %><% } %>
 
-<p>Low stock: <%= threshold %> or less.</p>
 <%- include('../partials/form-error.ejs') %>
 <div class="table-scroll" tabindex="0" role="region" aria-label="Scrollable data table">
 <table>
 <thead>
 <tr>
-<th><input type="checkbox" data-select-all aria-label="Select all inventory on this page" /></th><th>Product / Variant</th>
-<th>SKU</th>
-<th>Status</th>
-<th>Stock</th>
+<th scope="col"><input type="checkbox" data-select-all aria-label="Select all inventory on this page" /></th><th scope="col">Product / Variant</th>
+<th scope="col">SKU</th>
+<th scope="col">Status</th>
+<th scope="col">Stock</th>
 </tr>
 </thead>
 <tbody>
 <% for (const row of inventory) { %>
 <tr data-stock-row="<%= row.variant.id %>">
 <td><input type="checkbox" form="bulk-inventory" name="selected" value="<%= row.variant.id %>" aria-label="Select <%= row.variant.sku %>" /></td>
-<td>
+<th scope="row">
 <a href="/admin/products/<%= row.product.id %>/edit">
 <%= row.product.name %>
 </a>
-<br />
-<%= row.variant.name %>
-</td>
+<small class="admin-muted"><%= row.variant.name %></small>
+</th>
 <td>
 <%= row.variant.sku %>
 </td>
 <td>
 <%- include('../partials/admin/status-badge.ejs', {status:row.variant.status}) %>
-<small>Product: <%= row.product.status %></small>
+<small class="admin-muted">Product: <%= row.product.status %></small>
 <% for (const badge of row.readiness) { %><span class="readiness-badge"><%= badge %></span><% } %>
 <% if (row.variant.stockKnown && row.variant.stockQuantity <= threshold) { %>
-<br />Low stock<% } %>
+<span class="status-badge status-badge--warning">Low stock</span><% } %>
 </td>
 <td>
 <form method="post" action="/admin/products/<%= row.product.id %>/variants/<%= row.variant.id %>/stock<%= listQuery %>" class="stock-form">
@@ -53,7 +51,7 @@
 <label>Stock <%= row.variant.sku %>
 <input name="stockQuantity" type="number" min="0" data-stock-quantity value="<%= values.id === row.variant.id ? values.stockQuantity : row.variant.stockKnown ? row.variant.stockQuantity : '' %>" />
 </label>
-<button>Save</button>
+<button class="button-small secondary">Save</button>
 </form>
 </td>
 </tr>

@@ -8,7 +8,7 @@
         <% for (const [key, label] of filters) { %><option value="<%= key %>" <%= filter === key ? 'selected' : '' %>><%= label %></option><% } %>
       </select>
     </label>
-    <div><button type="submit">Apply filters</button> <a href="<%= url %>">Clear</a></div>
+    <div class="admin-toolbar-actions"><button type="submit" class="button-small">Apply filters</button> <a href="<%= url %>">Clear</a></div>
   </form>
   <% if (error) { %><p role="alert"><%= error %></p><% } %>
   <% if (listing && !rows.length) { %><p>No orders match these filters.</p><% } %>
@@ -19,7 +19,7 @@
         <tbody>
           <% for (const row of rows) { %>
             <tr data-order-row>
-              <th scope="row"><%= row.orderNumber %></th><td><time datetime="<%= row.createdAt.toISOString() %>"><%= localTime(row.createdAt) %></time></td>
+              <th scope="row" class="admin-reference"><%= row.orderNumber %></th><td><time datetime="<%= row.createdAt.toISOString() %>"><%= localTime(row.createdAt) %></time></td>
               <td><%= row.customerName %><br /><%= row.email %></td>
               <td><%- include('../partials/admin/status-badge.ejs', { status: orderLabels[row.status] }) %>
                 <% if (row.review && row.status !== 'PAYMENT_REVIEW') { %><br /><small>Payment review</small><% } %>

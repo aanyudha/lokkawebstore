@@ -35,7 +35,7 @@
           <tbody>
             <% for (const row of rows) { %>
               <tr>
-                <th scope="row"><%= row.orderNumber %></th>
+                <th scope="row" class="admin-reference"><%= row.orderNumber %></th>
                 <td><time datetime="<%= row.createdAt.toISOString() %>"><%= localTime(row.createdAt) %></time></td>
                 <td><%= row.itemCount %></td>
                 <td><%- include('../partials/admin/status-badge.ejs', { status: orderLabels[row.status] }) %></td>
@@ -57,7 +57,7 @@
     <% if (!preOrders.length) { %><p>No pre-orders for this customer.</p><% } else { %>
     <div class="table-scroll" tabindex="0" role="region" aria-label="Customer pre-orders">
       <table><thead><tr><th scope="col">PO</th><th scope="col">Status</th><th scope="col">Total</th><th scope="col">Paid</th><th scope="col">Balance</th><th scope="col">Created</th></tr></thead>
-      <tbody><% for (const po of preOrders) { %><tr><th scope="row"><a href="<%= preOrdersPath %>/<%= po.poNumber %>"><%= po.poNumber %></a></th><td><%= poStatusLabels[po.status] %></td><td><%= formatIdr(po.total) %></td><td><%= formatIdr(po.paid) %></td><td><%= po.status === 'CANCELLED' ? '—' : formatIdr(balanceDue(po.total, po.paid)) %></td><td><%= localTime(po.createdAt) %></td></tr><% } %></tbody></table>
+      <tbody><% for (const po of preOrders) { %><tr><th scope="row" class="admin-reference"><a href="<%= preOrdersPath %>/<%= po.poNumber %>"><%= po.poNumber %></a></th><td><%= poStatusLabels[po.status] %></td><td><%= formatIdr(po.total) %></td><td><%= formatIdr(po.paid) %></td><td><%= po.status === 'CANCELLED' ? '—' : formatIdr(balanceDue(po.total, po.paid)) %></td><td><%= localTime(po.createdAt) %></td></tr><% } %></tbody></table>
     </div>
     <% } %>
   </section>

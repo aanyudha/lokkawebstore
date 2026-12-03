@@ -8,7 +8,7 @@
 <section class="admin-section" id="add-transaction">
 <h2>Add transaction</h2>
 <% const form = action === '/admin/finance/income-expense' ? values : {}; const direction = form.direction === 'EXPENSE' ? 'EXPENSE' : 'INCOME'; %>
-<form method="post" action="/admin/finance/income-expense" class="form-stack" data-finance-transaction>
+<form method="post" action="/admin/finance/income-expense" class="form-stack admin-form-grid" data-finance-transaction>
 <input type="hidden" name="csrf" value="<%= csrf %>" />
 <label>Type
 <select name="direction" required>
@@ -68,7 +68,7 @@
 <label>Reason for voiding <%= categoryLabels[row.category] ?? row.category %>
 <input name="reason" maxlength="2000" required />
 </label>
-<button>Void entry</button>
+<button class="button-danger">Void entry</button>
 </form>
 <% } else { %>Read-only<% } %>
 </td>

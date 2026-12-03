@@ -2,7 +2,7 @@
 <%- include('../partials/form-error.ejs') %>
 <p>Cash Flow measures money moved. Accounting Lite recognizes revenue from completed POS and Webstore sales and completed pre-orders. HPP uses historical direct-cost snapshots. Pre-order payments affect Cash Flow when received. Completion recognizes revenue and HPP.</p>
 <nav class="commercial-periods" aria-label="Accounting period"><% for (const link of periodLinks) { %><a href="<%= link.href %>"<%= link.active ? ' aria-current="page"' : '' %>><%= link.label %></a><% } %></nav>
-<form method="get" action="/admin/finance/accounting" class="form-stack">
+<form method="get" action="/admin/finance/accounting" class="form-stack admin-toolbar">
 <input type="hidden" name="period" value="custom" />
 <label>From<input type="date" name="from" min="2000-01-01" required value="<%= period.fromInput %>" /></label>
 <label>To<input type="date" name="to" min="2000-01-01" required value="<%= period.toInput %>" /></label>

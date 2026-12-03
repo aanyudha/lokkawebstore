@@ -5,7 +5,7 @@
 <p>Cash Flow is derived from the finance ledger: every posted income and expense, nothing else. This is <strong>not profit and loss</strong> — accruals, costing and Global Overhead planning never move cash, so only real recorded transactions appear here.</p>
 
 <nav class="commercial-periods" aria-label="Cash flow period"><% for (const link of periodLinks) { %><a href="<%= link.href %>"<%= link.active ? ' aria-current="page"' : '' %>><%= link.label %></a><% } %></nav>
-<form method="get" action="/admin/finance/cash-flow" class="form-stack">
+<form method="get" action="/admin/finance/cash-flow" class="form-stack admin-toolbar">
 <input type="hidden" name="period" value="custom" />
 <label>From<input type="date" name="from" min="2000-01-01" required value="<%= period.fromInput %>" /></label>
 <label>To<input type="date" name="to" min="2000-01-01" required value="<%= period.toInput %>" /></label>

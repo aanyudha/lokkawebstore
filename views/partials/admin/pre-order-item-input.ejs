@@ -1,9 +1,9 @@
-<fieldset class="form-stack" data-po-item>
+<fieldset class="form-stack admin-form-grid" data-po-item>
   <legend>Custom item</legend>
   <label>Description<input name="description" maxlength="350" required value="<%= item.description ?? '' %>" /></label>
   <label>Quantity<input name="quantity" type="number" min="1" max="99999" required value="<%= item.quantity || '1' %>" /></label>
   <label>Unit price (Rp)<input name="unitPrice" inputmode="numeric" pattern="[0-9]+" maxlength="19" required value="<%= item.unitPrice ?? '' %>" /></label>
   <label>Historical unit cost (Rp)<input name="unitCost" inputmode="numeric" pattern="[0-9]+" maxlength="19" value="<%= item.unitCost ?? '' %>" /></label>
   <label>Item notes<input name="itemNotes" maxlength="500" value="<%= item.itemNotes ?? '' %>" /></label>
-  <button type="button" data-remove-po-item hidden>Remove item</button>
+  <button type="button" class="secondary" data-remove-po-item hidden>Remove item</button>
 </fieldset>

@@ -2,10 +2,10 @@
   <% if (error) { %><p role="alert"><%= error %></p><% } %>
   <form method="get" action="<%= url %>/new" class="form-stack order-filters" role="search" aria-label="Find a registered customer">
     <label>Find a registered customer<input type="search" name="q" maxlength="200" value="<%= query.q ?? '' %>" placeholder="Name or email" /></label>
-    <div><button type="submit">Find customer</button></div>
+    <div class="admin-toolbar-actions"><button type="submit" class="button-small">Find customer</button></div>
   </form>
   <% if (!options.length) { %><p>No registered customers match this search.</p><% } %>
-  <form method="post" action="<%= url %>" class="form-stack" data-po-create>
+  <form method="post" action="<%= url %>" class="form-stack admin-form-grid" data-po-create>
     <input type="hidden" name="csrf" value="<%= csrf %>" />
     <div class="form-stack"><label for="pre-order-customer">Customer</label><select id="pre-order-customer" name="customerId" required>
       <% if (options.length !== 1) { %><option value="">Select a customer</option><% } %>
@@ -21,6 +21,6 @@
       <% for (const item of items) { %><%- include('../partials/admin/pre-order-item-input.ejs', {item}) %><% } %>
     </div>
     <template data-po-item-template><%- include('../partials/admin/pre-order-item-input.ejs', {item: {}}) %></template>
-    <div><button type="button" data-add-po-item hidden>Add item</button> <button type="submit">Create draft</button></div>
+    <div><button type="button" class="secondary" data-add-po-item hidden>Add item</button> <button type="submit">Create draft</button></div>
   </form>
 </div>
