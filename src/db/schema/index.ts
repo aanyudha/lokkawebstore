@@ -336,6 +336,8 @@ export const financeDirection = pgEnum('finance_direction', [
 ]);
 export const financeStatus = pgEnum('finance_status', ['POSTED', 'VOIDED']);
 export const financeCategory = pgEnum('finance_category', [
+  'PO_DEPOSIT',
+  'PO_FINAL_PAYMENT',
   'WEBSTORE_ORDER',
   'PRODUCT_SALES',
   'OTHER_INCOME',
@@ -932,6 +934,7 @@ export const productImages = pgTable(
 );
 // ─── Transaction Foundation ──────────────────────────────────
 export const saleSource = pgEnum('sale_source', [
+  'PRE_ORDER',
   'POS',
   'WEBSTORE',
   'MARKETPLACE',
@@ -1162,6 +1165,154 @@ export const orderTrackingChanges = pgTable(
 );
 // One table feeds Cash Flow and future consumers (Accounting Lite, Tax).
 // Cash Flow is always derived from these rows; it is never a second ledger.
+export const preOrderStatus = pgEnum('pre_order_status', [
+  'DRAFT',
+  'AWAITING_DEPOSIT',
+  'DEPOSIT_PAID',
+  'IN_PRODUCTION',
+  'FINAL_INVOICE_ISSUED',
+  'FULLY_PAID',
+  'COMPLETED',
+  'CANCELLED',
+]);
+export const preOrderPaymentKind = pgEnum('pre_order_payment_kind', [
+  'DEPOSIT',
+  'FINAL',
+]);
+export const preOrderCounters = pgTable('pre_order_counters', {
+  date: date('date').primaryKey(),
+  nextSequence: integer('next_sequence').notNull(),
+});
+export const preOrders = pgTable(
+  'pre_orders',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    poNumber: text('po_number').notNull().unique(),
+    customerId: uuid('customer_id')
+      .notNull()
+      .references(() => customers.id),
+    customerName: text('customer_name_snapshot').notNull(),
+    customerEmail: text('customer_email_snapshot').notNull(),
+    customerPhone: text('customer_phone_snapshot'),
+    status: preOrderStatus('status').notNull().default('DRAFT'),
+    agreedTotal: bigint('agreed_total', { mode: 'bigint' }).notNull(),
+    depositRequired: bigint('deposit_required', { mode: 'bigint' }).notNull(),
+    targetDate: date('target_date'),
+    notes: text('notes'),
+    internalNotes: text('internal_notes'),
+    createdBy: uuid('created_by')
+      .notNull()
+      .references(() => adminUsers.id),
+    openedAt: timestamp('opened_at', { withTimezone: true }),
+    openedBy: uuid('opened_by').references(() => adminUsers.id),
+    productionAt: timestamp('production_at', { withTimezone: true }),
+    productionBy: uuid('production_by').references(() => adminUsers.id),
+    completedAt: timestamp('completed_at', { withTimezone: true }),
+    completedBy: uuid('completed_by').references(() => adminUsers.id),
+    cancelledAt: timestamp('cancelled_at', { withTimezone: true }),
+    cancelledBy: uuid('cancelled_by').references(() => adminUsers.id),
+    ...timestamps(),
+  },
+  (t) => [
+    index('pre_orders_customer_idx').on(t.customerId, t.createdAt),
+    index('pre_orders_status_idx').on(t.status, t.createdAt),
+    index('pre_orders_completion_idx')
+      .on(t.completedAt)
+      .where(sql`${t.status} = 'COMPLETED'`),
+    check(
+      'pre_orders_deposit_check',
+      sql`${t.depositRequired} > 0 AND ${t.depositRequired} <= ${t.agreedTotal}`,
+    ),
+    check(
+      'pre_orders_completion_check',
+      sql`(${t.status} = 'COMPLETED' AND ${t.completedAt} IS NOT NULL AND ${t.completedBy} IS NOT NULL) OR (${t.status} <> 'COMPLETED' AND ${t.completedAt} IS NULL AND ${t.completedBy} IS NULL)`,
+    ),
+  ],
+);
+export const preOrderItems = pgTable(
+  'pre_order_items',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    preOrderId: uuid('pre_order_id')
+      .notNull()
+      .references(() => preOrders.id),
+    position: integer('position').notNull(),
+    description: text('description').notNull(),
+    quantity: integer('quantity').notNull(),
+    unitPrice: bigint('unit_price', { mode: 'bigint' }).notNull(),
+    lineTotal: bigint('line_total', { mode: 'bigint' }).notNull(),
+    unitCost: bigint('unit_cost_snapshot', { mode: 'bigint' }),
+    costRecordedBy: uuid('cost_recorded_by').references(() => adminUsers.id),
+    notes: text('notes'),
+    ...timestamps(),
+  },
+  (t) => [
+    uniqueIndex('pre_order_items_position_uidx').on(t.preOrderId, t.position),
+    check(
+      'pre_order_items_amount_check',
+      sql`${t.quantity} > 0 AND ${t.unitPrice} > 0 AND ${t.lineTotal} = ${t.quantity}::numeric * ${t.unitPrice} AND ${t.unitCost} >= 0`,
+    ),
+  ],
+);
+export const preOrderPayments = pgTable(
+  'pre_order_payments',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    preOrderId: uuid('pre_order_id')
+      .notNull()
+      .references(() => preOrders.id),
+    requestId: uuid('request_id').notNull(),
+    receiptNumber: text('receipt_number').notNull().unique(),
+    kind: preOrderPaymentKind('kind').notNull(),
+    amount: bigint('amount_rupiah', { mode: 'bigint' }).notNull(),
+    paidTotalAfter: bigint('paid_total_after', { mode: 'bigint' }).notNull(),
+    method: paymentMethod('payment_method').notNull(),
+    reference: text('reference'),
+    paidAt: timestamp('paid_at', { withTimezone: true }).notNull(),
+    recordedBy: uuid('recorded_by')
+      .notNull()
+      .references(() => adminUsers.id),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('pre_order_payments_request_uidx').on(
+      t.preOrderId,
+      t.requestId,
+    ),
+    check(
+      'pre_order_payments_amount_check',
+      sql`${t.amount} > 0 AND ${t.paidTotalAfter} >= ${t.amount}`,
+    ),
+  ],
+);
+export const preOrderInvoices = pgTable(
+  'pre_order_invoices',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    preOrderId: uuid('pre_order_id')
+      .notNull()
+      .unique()
+      .references(() => preOrders.id),
+    invoiceNumber: text('invoice_number').notNull().unique(),
+    total: bigint('total', { mode: 'bigint' }).notNull(),
+    credit: bigint('payment_credit', { mode: 'bigint' }).notNull(),
+    amountDue: bigint('amount_due', { mode: 'bigint' }).notNull(),
+    issuedAt: timestamp('issued_at', { withTimezone: true }).notNull(),
+    dueDate: date('due_date'),
+    issuedBy: uuid('issued_by')
+      .notNull()
+      .references(() => adminUsers.id),
+    instructions: text('instructions'),
+  },
+  (t) => [
+    check(
+      'pre_order_invoices_amount_check',
+      sql`${t.credit} >= 0 AND ${t.amountDue} >= 0 AND ${t.total}::numeric = ${t.credit}::numeric + ${t.amountDue}`,
+    ),
+  ],
+);
 export const financialTransactions = pgTable(
   'financial_transactions',
   {
@@ -1171,6 +1322,9 @@ export const financialTransactions = pgTable(
     shipmentOrderId: uuid('shipment_order_id')
       .unique()
       .references(() => orderFulfillments.orderId),
+    preOrderPaymentId: uuid('pre_order_payment_id')
+      .unique()
+      .references(() => preOrderPayments.id),
     source: saleSource('source').notNull(),
     direction: financeDirection('direction').default('INCOME').notNull(),
     type: text('type', {
@@ -1180,6 +1334,7 @@ export const financialTransactions = pgTable(
         'MANUAL',
         'OPENING_BALANCE',
         'SHIPPING_EXPENSE',
+        'PO_PAYMENT',
       ],
     }).notNull(),
     category: financeCategory('category').notNull(),
@@ -1231,7 +1386,11 @@ export const financialTransactions = pgTable(
     ),
     check(
       'financial_transactions_type_enum',
-      sql`${t.type} IN ('REVENUE', 'CASH_INFLOW', 'MANUAL', 'OPENING_BALANCE', 'SHIPPING_EXPENSE')`,
+      sql`${t.type} IN ('REVENUE', 'CASH_INFLOW', 'MANUAL', 'OPENING_BALANCE', 'SHIPPING_EXPENSE', 'PO_PAYMENT')`,
+    ),
+    check(
+      'financial_transactions_po_payment',
+      sql`(${t.type} = 'PO_PAYMENT' AND ${t.preOrderPaymentId} IS NOT NULL AND ${t.source}::text = 'PRE_ORDER' AND ${t.category}::text IN ('PO_DEPOSIT', 'PO_FINAL_PAYMENT') AND ${t.direction} = 'INCOME' AND ${t.saleId} IS NULL AND ${t.status} = 'POSTED') OR (${t.type} <> 'PO_PAYMENT' AND ${t.preOrderPaymentId} IS NULL AND ${t.source}::text <> 'PRE_ORDER' AND ${t.category}::text NOT IN ('PO_DEPOSIT', 'PO_FINAL_PAYMENT'))`,
     ),
     check(
       'financial_transactions_shipment_expense',

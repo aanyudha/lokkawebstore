@@ -14,6 +14,12 @@ import {
 } from '../orders/back-office.js';
 import { adminJakartaTime, renderAdminError } from './presentation.js';
 import type { AdminPage } from './shipment-actions.js';
+import {
+  balanceDue,
+  createPreOrders,
+  preOrdersPath,
+  statusLabels as poStatusLabels,
+} from '../pre-orders/service.js';
 
 export async function registerCustomerAdmin(
   app: FastifyInstance,
@@ -21,6 +27,7 @@ export async function registerCustomerAdmin(
   page: AdminPage,
 ) {
   const read = createBackOfficeCustomers(db);
+  const preOrders = createPreOrders(db);
   const shared = {
     url: adminCustomersPath,
     formatIdr,
@@ -80,6 +87,10 @@ export async function registerCustomerAdmin(
           orderLabels,
           paymentLabels,
           shipmentLabels,
+          preOrdersPath,
+          balanceDue,
+          poStatusLabels,
+          preOrders: await preOrders.recentForCustomer(customerId),
         });
       } catch (error) {
         if (!(error instanceof FormError)) throw error;

@@ -117,9 +117,10 @@ describe('admin presentation boundaries', () => {
       '/admin/settings/fulfillment',
       '/admin/settings/homepage',
       '/admin/customers',
+      '/admin/pre-orders',
     ])
       expect(nav).toContain(`href="${path}"`);
-    expect(nav.match(/href=/g)).toHaveLength(18);
+    expect(nav.match(/href=/g)).toHaveLength(19);
     expect(nav).not.toMatch(/Story|Lookbook|Legal|Tax|SMEXPO|User Management/);
     expect(response.body).toContain('aria-controls="admin-sidebar"');
     expect(response.body).toContain('aria-expanded="false"');

@@ -22,6 +22,7 @@ import { registerCommercialAdmin } from './commercial-routes.js';
 import { registerFulfillmentAdmin } from './fulfillment-routes.js';
 import { registerOrderAdmin } from './order-routes.js';
 import { registerCustomerAdmin } from './customer-routes.js';
+import { registerPreOrderAdmin } from './pre-order-routes.js';
 import { registerInvestorAdmin } from './investor-routes.js';
 import { registerFinanceAdmin } from './finance-routes.js';
 import { renderAdmin, renderAdminError } from './presentation.js';
@@ -183,6 +184,7 @@ export async function registerAdmin(
           env.paymentReadiness,
         );
         await registerCustomerAdmin(protectedRoutes, db, page);
+        await registerPreOrderAdmin(protectedRoutes, db, page);
         registerInvestorAdmin(protectedRoutes, db, page);
         registerCommercialAdmin(
           protectedRoutes,

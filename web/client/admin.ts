@@ -192,3 +192,39 @@ for (const scope of document.querySelectorAll<HTMLElement>(
     });
   }
 }
+const poForm = document.querySelector('[data-po-create]');
+const poItems = poForm?.querySelector('[data-po-items]');
+const poTemplate = poForm?.querySelector<HTMLTemplateElement>(
+  '[data-po-item-template]',
+);
+const poAdd = poForm?.querySelector<HTMLButtonElement>('[data-add-po-item]');
+if (poItems && poTemplate && poAdd) {
+  function updateItems() {
+    const removeButtons = poItems!.querySelectorAll<HTMLButtonElement>(
+      '[data-remove-po-item]',
+    );
+    removeButtons.forEach((button) => {
+      button.hidden = removeButtons.length <= 1;
+    });
+    poAdd!.disabled = removeButtons.length >= 25;
+  }
+  poAdd.hidden = false;
+  poAdd.addEventListener('click', () => {
+    if (poAdd.disabled) return;
+    const row = poTemplate.content.cloneNode(true) as DocumentFragment;
+    const input = row.querySelector<HTMLInputElement>('input');
+    poItems.append(row);
+    updateItems();
+    input?.focus();
+  });
+  poItems.addEventListener('click', (event) => {
+    const button = (event.target as HTMLElement).closest<HTMLButtonElement>(
+      '[data-remove-po-item]',
+    );
+    if (!button || button.hidden) return;
+    button.closest('[data-po-item]')?.remove();
+    updateItems();
+    poAdd.focus();
+  });
+  updateItems();
+}

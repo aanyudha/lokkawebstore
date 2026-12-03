@@ -1,0 +1,88 @@
+<div class="admin-content commercial-page">
+  <% if (error) { %><p role="alert"><%= error %></p><% } %>
+  <% const path = url + '/' + order.poNumber; const closed = ['CANCELLED','COMPLETED'].includes(order.status); %>
+  <div class="order-detail-grid">
+    <section class="admin-section" aria-labelledby="po-customer">
+      <h2 id="po-customer">Customer and production</h2>
+      <dl>
+        <dt>Customer</dt><dd><a href="/admin/customers/<%= order.customerId %>"><%= order.customerName %></a></dd>
+        <dt>Email</dt><dd><%= order.customerEmail %></dd><dt>Phone</dt><dd><%= order.customerPhone ?? '—' %></dd>
+        <dt>Status</dt><dd data-po-status><%= statusLabels[order.status] %></dd>
+        <dt>Target date</dt><dd><%= order.targetDate ?? '—' %></dd>
+        <dt>Created</dt><dd><%= localTime(order.createdAt) %></dd>
+        <% if (order.openedAt) { %><dt>Deposit requested</dt><dd><%= localTime(order.openedAt) %></dd><% } %>
+        <% if (order.productionAt) { %><dt>Production started</dt><dd><%= localTime(order.productionAt) %></dd><% } %>
+        <% if (order.cancelledAt) { %><dt>Cancelled</dt><dd><%= localTime(order.cancelledAt) %></dd><% } %>
+        <% if (order.notes) { %><dt>Customer notes</dt><dd><%= order.notes %></dd><% } %>
+        <% if (order.internalNotes) { %><dt>Internal notes</dt><dd><%= order.internalNotes %></dd><% } %>
+      </dl>
+    </section>
+    <section class="admin-section" aria-labelledby="po-totals">
+      <h2 id="po-totals">Amounts and accounting</h2>
+      <dl>
+        <dt>Agreed total</dt><dd><%= formatIdr(order.agreedTotal) %></dd>
+        <dt>DP required</dt><dd><%= formatIdr(order.depositRequired) %></dd>
+        <dt>DP received</dt><dd><%= formatIdr(depositPaid) %></dd>
+        <dt>DP remaining</dt><dd><%= order.status === 'CANCELLED' ? '—' : formatIdr(depositRemaining) %></dd>
+        <dt>Payments received</dt><dd><%= formatIdr(paid) %></dd>
+        <dt>Balance due</dt><dd data-po-balance><%= order.status === 'CANCELLED' ? '—' : formatIdr(balance) %></dd>
+        <dt>Accounting status</dt><dd><%= order.completedAt ? 'Revenue recognized on ' + localTime(order.completedAt) : order.status === 'CANCELLED' ? 'No revenue recognized' : 'Revenue pending completion' %></dd>
+        <dt><%= order.completedAt ? 'Historical HPP' : 'Recorded item costs' %></dt><dd><%= hpp === null ? 'Unavailable — missing historical cost' : formatIdr(hpp) %></dd>
+      </dl>
+    </section>
+  </div>
+  <section class="admin-section" aria-labelledby="po-items">
+    <h2 id="po-items">Custom items</h2>
+    <div class="table-scroll" tabindex="0" role="region" aria-label="Custom pre-order items">
+      <table><thead><tr><th scope="col">Description</th><th scope="col">Quantity</th><th scope="col">Unit price</th><th scope="col">Line total</th><th scope="col">Historical unit cost</th></tr></thead>
+        <tbody><% for (const item of items) { %>
+          <tr><th scope="row"><%= item.description %><% if (item.notes) { %><br /><small><%= item.notes %></small><% } %></th><td><%= item.quantity %></td><td><%= formatIdr(item.unitPrice) %></td><td><%= formatIdr(item.lineTotal) %></td>
+          <td><% if (closed) { %><%= item.unitCost === null ? 'Unavailable' : formatIdr(item.unitCost) %>
+          <% } else { %><form method="post" action="<%= path %>/items/<%= item.id %>/cost" class="stock-form">
+            <input type="hidden" name="csrf" value="<%= csrf %>" />
+            <label>Unit cost (Rp)<input name="unitCost" value="<%= item.unitCost ?? '' %>" inputmode="numeric" pattern="[0-9]+" maxlength="19" /></label>
+            <button type="submit">Save cost</button>
+          </form><% } %></td></tr>
+        <% } %></tbody>
+      </table>
+    </div>
+  </section>
+  <section class="admin-section" aria-labelledby="po-payments">
+    <h2 id="po-payments">Payment history</h2>
+    <% if (!payments.length) { %><p>No payments recorded.</p><% } else { %>
+    <div class="table-scroll" tabindex="0" role="region" aria-label="Recorded pre-order payments">
+      <table><thead><tr><th scope="col">Payment</th><th scope="col">Paid at</th><th scope="col">Amount</th><th scope="col">Method</th><th scope="col">Reference</th><th scope="col">Recorded by</th><th scope="col">Document</th></tr></thead>
+        <tbody><% for (const {payment, staff} of payments) { %>
+          <tr><th scope="row"><%= payment.kind === 'DEPOSIT' ? 'Deposit' : 'Final payment' %></th><td><%= localTime(payment.paidAt) %></td><td><%= formatIdr(payment.amount) %></td><td><%= payment.method.replaceAll('_', ' ') %></td><td><%= payment.reference ?? '—' %></td><td><%= staff %></td>
+          <td><% if (payment.kind === 'DEPOSIT') { %><a href="<%= path %>/deposit-receipt?payment=<%= payment.id %>">DP receipt <%= payment.receiptNumber %></a><% } else { %>—<% } %></td></tr>
+        <% } %></tbody>
+      </table>
+    </div>
+    <% } %>
+    <% if (invoice) { %><p><a href="<%= path %>/invoice">Final invoice <%= invoice.invoiceNumber %></a> · issued <%= localTime(invoice.issuedAt) %> · <%= formatIdr(invoice.amountDue) %> due at issue</p><% } %>
+  </section>
+  <% if (!closed) { %><section class="admin-section" aria-labelledby="po-actions">
+    <h2 id="po-actions">Actions</h2>
+    <% const transitions = { DRAFT: ['open','Request deposit'], DEPOSIT_PAID: ['produce','Start production'], FULLY_PAID: ['complete','Mark completed'] }; const action = transitions[order.status]; %>
+    <% if (action) { %><form method="post" action="<%= path %>/<%= action[0] %>"><input type="hidden" name="csrf" value="<%= csrf %>" /><button type="submit"><%= action[1] %></button></form><% } %>
+    <% if (['AWAITING_DEPOSIT','FINAL_INVOICE_ISSUED'].includes(order.status)) { %>
+      <% const dp = order.status === 'AWAITING_DEPOSIT'; %>
+      <form method="post" action="<%= path %>/<%= dp ? 'deposit' : 'final-payment' %>" class="form-stack">
+        <input type="hidden" name="csrf" value="<%= csrf %>" /><input type="hidden" name="requestId" value="<%= requestId %>" />
+        <label>Amount (Rp)<input name="amount" value="<%= dp ? depositRemaining : balance %>" inputmode="numeric" pattern="[0-9]+" maxlength="19" required /></label>
+        <label>Payment method<select name="method"><% for (const method of methods) { %><option value="<%= method %>"><%= method.replaceAll('_', ' ') %></option><% } %></select></label>
+        <label>Payment reference<input name="reference" maxlength="150" /></label>
+        <label>Payment date and time (UTC)<input name="paidAt" type="datetime-local" value="<%= paidAt %>" required /></label>
+        <div><button type="submit"><%= dp ? 'Record DP' : 'Record final payment' %></button></div>
+      </form>
+    <% } %>
+    <% if (order.status === 'IN_PRODUCTION') { %><form method="post" action="<%= path %>/issue-invoice" class="form-stack">
+      <input type="hidden" name="csrf" value="<%= csrf %>" />
+      <label>Due date<input type="date" name="dueDate" /></label>
+      <label>Payment instructions<textarea name="instructions" maxlength="1500"></textarea></label>
+      <div><button type="submit">Issue final invoice</button></div>
+    </form><% } %>
+    <% if (['DRAFT','AWAITING_DEPOSIT'].includes(order.status) && paid === 0n) { %><form method="post" action="<%= path %>/cancel"><input type="hidden" name="csrf" value="<%= csrf %>" /><button type="submit">Cancel unpaid pre-order</button></form>
+    <% } else if (paid > 0n) { %><p>Payment has been received. Refund/reversal workflow is required for cancellation.</p><% } %>
+  </section><% } %>
+</div>

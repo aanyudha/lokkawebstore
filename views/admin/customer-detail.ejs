@@ -51,4 +51,14 @@
     <% } %>
     <% if (listing.total) { %><%- include('../partials/admin/list-pagination.ejs', { paginationLabel: 'Purchase history pages' }) %><% } %>
   </section>
+  <section class="admin-section" aria-labelledby="customer-pre-orders">
+    <h2 id="customer-pre-orders">Recent pre-orders</h2>
+    <p><a href="<%= preOrdersPath %>/new?customerId=<%= customer.id %>">New pre-order for this customer</a></p>
+    <% if (!preOrders.length) { %><p>No pre-orders for this customer.</p><% } else { %>
+    <div class="table-scroll" tabindex="0" role="region" aria-label="Customer pre-orders">
+      <table><thead><tr><th scope="col">PO</th><th scope="col">Status</th><th scope="col">Total</th><th scope="col">Paid</th><th scope="col">Balance</th><th scope="col">Created</th></tr></thead>
+      <tbody><% for (const po of preOrders) { %><tr><th scope="row"><a href="<%= preOrdersPath %>/<%= po.poNumber %>"><%= po.poNumber %></a></th><td><%= poStatusLabels[po.status] %></td><td><%= formatIdr(po.total) %></td><td><%= formatIdr(po.paid) %></td><td><%= po.status === 'CANCELLED' ? '—' : formatIdr(balanceDue(po.total, po.paid)) %></td><td><%= localTime(po.createdAt) %></td></tr><% } %></tbody></table>
+    </div>
+    <% } %>
+  </section>
 </div>

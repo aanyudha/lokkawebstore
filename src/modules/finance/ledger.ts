@@ -14,7 +14,12 @@ import {
 } from 'drizzle-orm';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import type { Database } from '../../db/client.js';
-import { financialTransactions, sales } from '../../db/schema/index.js';
+import {
+  financialTransactions,
+  preOrderPayments,
+  preOrders,
+  sales,
+} from '../../db/schema/index.js';
 import {
   FormError,
   choice,
@@ -42,6 +47,8 @@ export const MANUAL_CATEGORIES_BY_DIRECTION = {
 export const INCOME_CATEGORIES = MANUAL_CATEGORIES_BY_DIRECTION.INCOME;
 export const EXPENSE_CATEGORIES = MANUAL_CATEGORIES_BY_DIRECTION.EXPENSE;
 export const CATEGORY_LABELS: Record<string, string> = {
+  PO_DEPOSIT: 'PO deposit',
+  PO_FINAL_PAYMENT: 'PO final payment',
   WEBSTORE_ORDER: 'Webstore order payment',
   PRODUCT_SALES: 'Product sales',
   OTHER_INCOME: 'Other income',
@@ -57,6 +64,7 @@ export const CATEGORY_LABELS: Record<string, string> = {
   OPENING_BALANCE: 'Opening balance',
 };
 export const SOURCE_LABELS: Record<string, string> = {
+  PRE_ORDER: 'Pre-order',
   POS: 'POS',
   WEBSTORE: 'Webstore',
   MARKETPLACE: 'Marketplace',
@@ -254,10 +262,17 @@ export function createLedger(db: Connection) {
           voidReason: financialTransactions.voidReason,
           notes: financialTransactions.notes,
           saleId: financialTransactions.saleId,
-          transactionNumber: sales.transactionNumber,
+          transactionNumber: sql<
+            string | null
+          >`coalesce(${sales.transactionNumber}, ${preOrders.poNumber})`,
         })
         .from(financialTransactions)
         .leftJoin(sales, eq(financialTransactions.saleId, sales.id))
+        .leftJoin(
+          preOrderPayments,
+          eq(financialTransactions.preOrderPaymentId, preOrderPayments.id),
+        )
+        .leftJoin(preOrders, eq(preOrderPayments.preOrderId, preOrders.id))
         .where(inPeriod)
         .orderBy(
           desc(financialTransactions.occurredAt),
@@ -424,6 +439,11 @@ export function createLedger(db: Connection) {
         throw new FormError(
           'id',
           'This expense was finalized with its shipment.',
+        );
+      if (row.type === 'PO_PAYMENT')
+        throw new FormError(
+          'id',
+          'Pre-order payments require a refund or reversal workflow.',
         );
       await tx
         .update(financialTransactions)

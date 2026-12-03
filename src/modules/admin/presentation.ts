@@ -48,6 +48,7 @@ export const adminNavigation = [
         area: 'shipments',
       },
       { label: 'Customers', href: '/admin/customers', area: 'customers' },
+      { label: 'Pre-Orders', href: '/admin/pre-orders', area: 'pre-orders' },
     ],
   },
   {
@@ -109,6 +110,7 @@ export const adminNavigation = [
 ];
 type Crumb = { label: string; href?: string };
 function metadata(page: string, data: Record<string, unknown>) {
+  const poNumber = (data.order as { poNumber?: string } | undefined)?.poNumber;
   const orderNumber =
     (data.order as { orderNumber: string } | undefined)?.orderNumber ?? 'Order';
   const values = (data.values ?? {}) as { id?: string };
@@ -286,6 +288,46 @@ function metadata(page: string, data: Record<string, unknown>) {
       area: 'customers',
       description: '',
       breadcrumbs: [{ label: 'Sales' }, { label: 'Customers' }],
+    },
+    'pre-orders': {
+      title: 'Pre-Orders',
+      area: 'pre-orders',
+      description: '',
+      breadcrumbs: [{ label: 'Sales' }, { label: 'Pre-Orders' }],
+      action: { label: 'New pre-order', href: '/admin/pre-orders/new' },
+    },
+    'pre-order-new': {
+      title: 'New pre-order',
+      area: 'pre-orders',
+      description: '',
+      breadcrumbs: [
+        { label: 'Sales' },
+        { label: 'Pre-Orders', href: '/admin/pre-orders' },
+        { label: 'New pre-order' },
+      ],
+    },
+    'pre-order-detail': {
+      title: poNumber ?? 'Pre-order',
+      area: 'pre-orders',
+      description: '',
+      breadcrumbs: [
+        { label: 'Sales' },
+        { label: 'Pre-Orders', href: '/admin/pre-orders' },
+        { label: poNumber ?? 'Pre-order' },
+      ],
+    },
+    'pre-order-document': {
+      title: String(data.documentTitle),
+      area: 'pre-orders',
+      description: '',
+      breadcrumbs: [
+        { label: 'Sales' },
+        { label: 'Pre-Orders', href: '/admin/pre-orders' },
+        {
+          label: poNumber ?? 'Pre-order',
+          href: `/admin/pre-orders/${poNumber}`,
+        },
+      ],
     },
     'customer-detail': {
       title: customerName,

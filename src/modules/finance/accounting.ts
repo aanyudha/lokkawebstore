@@ -2,13 +2,15 @@ import { and, desc, eq, gte, inArray, lte, or, sql } from 'drizzle-orm';
 import type { Database } from '../../db/client.js';
 import {
   financialTransactions as expenses,
+  preOrders,
+  preOrderItems,
   saleItems,
   sales,
 } from '../../db/schema/index.js';
 import { EXPENSE_CATEGORIES, type CashFlowPeriod } from './ledger.js';
 
 // Manual cash income (including PRODUCT_SALES) is cash-only. Only completed
-// canonical sales recognize revenue; never infer revenue from category names.
+// canonical sales or completed custom pre-orders recognize revenue.
 export const MANUAL_INCOME_ACCOUNTING = 'CASH_ONLY' as const;
 
 type ReportConnection =
@@ -34,39 +36,101 @@ export async function readAccounting(
     gte(expenses.occurredAt, period.from),
     lte(expenses.occurredAt, period.to),
   );
+  const recognized = tx.$with('recognized_sales').as(
+    tx
+      .select({
+        id: sales.id,
+        reference: sales.transactionNumber,
+        source: sales.source,
+        occurredAt: sales.createdAt,
+        revenue: sales.total,
+        shippingCharged: sales.shippingAmount,
+        custom: sql<boolean>`false`.as('custom_sale'),
+      })
+      .from(sales)
+      .where(validSales)
+      .unionAll(
+        tx
+          .select({
+            id: preOrders.id,
+            reference: preOrders.poNumber,
+            source: sql<'PRE_ORDER'>`'PRE_ORDER'::sale_source`,
+            occurredAt: sql<Date>`${preOrders.completedAt}`,
+            revenue: preOrders.agreedTotal,
+            shippingCharged: sql<bigint>`0::bigint`,
+            custom: sql<boolean>`true`,
+          })
+          .from(preOrders)
+          .where(
+            and(
+              eq(preOrders.status, 'COMPLETED'),
+              gte(preOrders.completedAt, period.from),
+              lte(preOrders.completedAt, period.to),
+            ),
+          ),
+      ),
+  );
+  const items = tx.$with('recognized_items').as(
+    tx
+      .select({
+        id: saleItems.id,
+        saleId: saleItems.saleId,
+        product: saleItems.productNameSnapshot,
+        variant: saleItems.variantNameSnapshot,
+        sku: saleItems.skuSnapshot,
+        quantity: saleItems.quantity,
+        cost: saleItems.costSnapshot,
+        custom: sql<boolean>`false`.as('custom_item'),
+      })
+      .from(saleItems)
+      .unionAll(
+        tx
+          .select({
+            id: preOrderItems.id,
+            saleId: preOrderItems.preOrderId,
+            product: preOrderItems.description,
+            variant: sql<string>`'—'`,
+            sku: sql<string>`'—'`,
+            quantity: preOrderItems.quantity,
+            cost: preOrderItems.unitCost,
+            custom: sql<boolean>`true`,
+          })
+          .from(preOrderItems),
+      ),
+  );
+  const itemJoin = and(
+    eq(recognized.id, items.saleId),
+    eq(recognized.custom, items.custom),
+  );
   const bySourceRows = await tx
+    .with(recognized)
     .select({
-      key: sales.source,
-      revenue: sql<string>`sum(${sales.total}::numeric)::text`,
-      shippingCharged: sql<string>`sum(${sales.shippingAmount}::numeric)::text`,
+      key: recognized.source,
+      revenue: sql<string>`sum(${recognized.revenue}::numeric)::text`,
+      shippingCharged: sql<string>`sum(${recognized.shippingCharged}::numeric)::text`,
       count: sql<string>`count(*)::text`,
     })
-    .from(sales)
-    .where(validSales)
-    .groupBy(sales.source)
-    .orderBy(sales.source);
+    .from(recognized)
+    .groupBy(recognized.source)
+    .orderBy(recognized.source);
   // Cast before multiplication: a period aggregate may exceed pg bigint.
   const [costs] = await tx
+    .with(recognized, items)
     .select({
-      knownCogs: sql<string>`coalesce(sum(${saleItems.quantity}::numeric * ${saleItems.costSnapshot}), 0)::text`,
+      knownCogs: sql<string>`coalesce(sum(${items.quantity}::numeric * ${items.cost}), 0)::text`,
       itemCount: sql<string>`count(*)::text`,
-      units: sql<string>`coalesce(sum(${saleItems.quantity}::numeric), 0)::text`,
-      missingItems: sql<string>`count(*) filter (where ${saleItems.costSnapshot} is null)::text`,
+      units: sql<string>`coalesce(sum(${items.quantity}::numeric), 0)::text`,
+      missingItems: sql<string>`count(*) filter (where ${items.cost} is null)::text`,
     })
-    .from(saleItems)
-    .innerJoin(sales, eq(sales.id, saleItems.saleId))
-    .where(validSales);
+    .from(items)
+    .innerJoin(recognized, itemJoin);
   const [missingSales] = await tx
+    .with(recognized, items)
     .select({
       count: sql<string>`count(*)::text`,
     })
-    .from(sales)
-    .where(
-      and(
-        validSales,
-        sql`not exists (select 1 from ${saleItems} where ${saleItems.saleId} = ${sales.id})`,
-      ),
-    );
+    .from(recognized)
+    .where(sql`not exists (select 1 from ${items} where ${itemJoin})`);
   const byCategoryRows = await tx
     .select({
       key: expenses.category,
@@ -77,36 +141,45 @@ export async function readAccounting(
     .groupBy(expenses.category)
     .orderBy(expenses.category);
   const recentSales = await tx
+    .with(recognized)
     .select({
-      id: sales.id,
-      reference: sales.transactionNumber,
-      source: sales.source,
-      occurredAt: sales.createdAt,
-      revenue: sales.total,
-      shippingCharged: sales.shippingAmount,
+      id: recognized.id,
+      reference: recognized.reference,
+      source: recognized.source,
+      occurredAt: recognized.occurredAt,
+      revenue: recognized.revenue,
+      shippingCharged: recognized.shippingCharged,
     })
-    .from(sales)
-    .where(validSales)
-    .orderBy(desc(sales.createdAt), desc(sales.id))
+    .from(recognized)
+    .orderBy(
+      desc(recognized.occurredAt),
+      desc(recognized.id),
+      recognized.custom,
+    )
     .limit(100);
   const recentItems = await tx
+    .with(recognized, items)
     .select({
-      id: saleItems.id,
-      saleId: sales.id,
-      reference: sales.transactionNumber,
-      product: saleItems.productNameSnapshot,
-      variant: saleItems.variantNameSnapshot,
-      sku: saleItems.skuSnapshot,
-      quantity: saleItems.quantity,
-      unitCost: saleItems.costSnapshot,
+      id: items.id,
+      saleId: recognized.id,
+      reference: recognized.reference,
+      product: items.product,
+      variant: items.variant,
+      sku: items.sku,
+      quantity: items.quantity,
+      unitCost: items.cost,
       cogs: sql<
         string | null
-      >`(${saleItems.quantity}::numeric * ${saleItems.costSnapshot})::text`,
+      >`(${items.quantity}::numeric * ${items.cost})::text`,
     })
-    .from(saleItems)
-    .innerJoin(sales, eq(sales.id, saleItems.saleId))
-    .where(validSales)
-    .orderBy(desc(sales.createdAt), desc(sales.id), saleItems.id)
+    .from(items)
+    .innerJoin(recognized, itemJoin)
+    .orderBy(
+      desc(recognized.occurredAt),
+      desc(recognized.id),
+      recognized.custom,
+      items.id,
+    )
     .limit(200);
   const recentExpenses = await tx
     .select({

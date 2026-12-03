@@ -32,13 +32,14 @@ const history = readMigrationFiles({ migrationsFolder: 'drizzle' }).map(
   }),
 );
 assert.deepEqual(
-  journal.entries.slice(-5).map((entry) => entry.tag),
+  journal.entries.slice(-6).map((entry) => entry.tag),
   [
     '0012_webstore_payments',
     '0013_webstore_checkout',
     '0014_webstore_payment_provider_account',
     '0015_manual_fulfillment',
     '0016_customer_email_verification',
+    '0017_pre_orders',
   ],
 );
 const historical = mkdtemp(join(tmpdir(), 'lokka-audit-'));
@@ -89,7 +90,18 @@ try {
       ),
       [{ challenges: 'customer_email_challenges' }],
     );
-    console.log('Fresh lineage through 0016: PASS');
+    for (const table of [
+      'pre_order_counters',
+      'pre_orders',
+      'pre_order_items',
+      'pre_order_payments',
+      'pre_order_invoices',
+    ])
+      assert.equal(
+        (await rows(`SELECT to_regclass('public.${table}') AS name`))[0]?.name,
+        table,
+      );
+    console.log('Fresh lineage through 0017: PASS');
   });
   const historicalEntries = journal.entries.slice(0, -1);
   for (const { tag } of historicalEntries) {
@@ -101,7 +113,7 @@ try {
   }
   const journalPath = join(meta, '_journal.json');
   files.push(journalPath);
-  for (const last of [13, 14, 15]) {
+  for (const last of [13, 14, 15, 16]) {
     const entries = historicalEntries.slice(0, last + 1);
     await writeFile(journalPath, JSON.stringify({ ...journal, entries }));
     await disposable(async (db, rows) => {
@@ -127,7 +139,7 @@ try {
         );
       await rows(`INSERT INTO customer_sessions (customer_id, token_hash, csrf_token_hash, expires_at)
         SELECT id, 'fixture-session', 'fixture-csrf', now() + interval '1 day' FROM customers`);
-      if (last === 15) {
+      if (last >= 15) {
         await rows(`WITH staff AS (
           INSERT INTO admin_users (name, email, password_hash)
           VALUES ('Fixture staff', 'staff@example.test', 'fixture') RETURNING id
@@ -137,6 +149,10 @@ try {
         await rows(`INSERT INTO order_tracking_changes (order_id, previous_tracking_number, tracking_number, changed_by_id)
           SELECT order_id, 'FIXTURE-OLD', tracking_number, shipped_by_id FROM order_fulfillments`);
       }
+      if (last >= 16)
+        await rows(`INSERT INTO customer_email_challenges
+          (customer_id, purpose, flow_token_hash, code_hash, return_to, expires_at, attempts_remaining, last_sent_at)
+          SELECT id, 'REGISTER_VERIFY', repeat('a', 64), repeat('b', 64), '/account', now() + interval '10 min', 5, now() FROM customers`);
       const read = async () => ({
         customers: await rows('SELECT * FROM customers'),
         sessions: await rows('SELECT * FROM customer_sessions'),
@@ -144,10 +160,15 @@ try {
         attempts: await rows('SELECT * FROM payment_attempts'),
         notifications: await rows('SELECT * FROM payment_notifications'),
         ledger: await rows('SELECT * FROM financial_transactions'),
-        ...(last === 15
+        ...(last >= 15
           ? {
               fulfillments: await rows('SELECT * FROM order_fulfillments'),
               tracking: await rows('SELECT * FROM order_tracking_changes'),
+            }
+          : {}),
+        ...(last >= 16
+          ? {
+              challenges: await rows('SELECT * FROM customer_email_challenges'),
             }
           : {}),
       });
@@ -162,13 +183,16 @@ try {
         ledger: before.ledger.map((row) => ({
           ...row,
           shipment_order_id: null,
+          pre_order_payment_id: null,
         })),
       });
       assert.deepEqual(await rows(historySql), history);
-      assert.deepEqual(
-        await rows('SELECT * FROM customer_email_challenges'),
-        [],
-      );
+      if (last < 16)
+        assert.deepEqual(
+          await rows('SELECT * FROM customer_email_challenges'),
+          [],
+        );
+      assert.deepEqual(await rows('SELECT * FROM pre_orders'), []);
       console.log(
         `Upgrade from 00${last} preserved existing customer, session, order, payment, ledger and applicable fulfillment data: PASS`,
       );

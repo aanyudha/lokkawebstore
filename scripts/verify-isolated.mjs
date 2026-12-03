@@ -73,6 +73,22 @@ const mode = process.argv[2];
 const e6 = mode === 'e6' || mode === 'e6-focused';
 const e5 = mode === 'e5' || e6;
 const modes = {
+  'pre-order-focused': [
+    ['npm', ['run', 'test:browser', '--', 'tests/browser/pre-orders.spec.ts']],
+    ['node', ['scripts/verify-payment-migrations.mjs']],
+    [
+      'npm',
+      [
+        'test',
+        '--',
+        '--maxWorkers=1',
+        'tests/pre-orders.test.ts',
+        'tests/accounting.test.ts',
+        'tests/finance-cash-flow.test.ts',
+        'tests/admin-foundation.test.ts',
+      ],
+    ],
+  ],
   'customer-email': [
     ['node', ['scripts/verify-payment-migrations.mjs']],
     ['npm', ['test', '--', '--maxWorkers=1']],
@@ -217,7 +233,7 @@ const modes = {
 const commands = modes[e5 ? 'e4' : mode];
 if (!commands)
   throw new Error(
-    'Use focused, unit, production, browser, webbrowser, audit, customer-email, e4, e5, e6, e6-focused, e6-smoke, shipping or payment.',
+    'Use focused, unit, production, browser, webbrowser, audit, customer-email, pre-order-focused, e4, e5, e6, e6-focused, e6-smoke, shipping or payment.',
   );
 let created = false;
 const before = await fingerprint();
@@ -232,10 +248,24 @@ const extraBefore = before.facts.filter(({ table }) =>
 ).length;
 const emailTable = 'public.customer_email_challenges';
 const emailBefore = before.facts.some(({ table }) => table === emailTable);
+const preOrderTables = new Set(
+  [
+    'pre_order_counters',
+    'pre_orders',
+    'pre_order_items',
+    'pre_order_payments',
+    'pre_order_invoices',
+  ].map((table) => 'public.' + table),
+);
+const preOrderBefore = before.facts.filter(({ table }) =>
+  preOrderTables.has(table),
+).length;
 if (
   inventoryAudit &&
-  (before.facts.length - extraBefore - Number(emailBefore) !== 39 ||
-    extraBefore === 1)
+  (before.facts.length - extraBefore - Number(emailBefore) - preOrderBefore !==
+    39 ||
+    extraBefore === 1 ||
+    (preOrderBefore !== 0 && preOrderBefore !== preOrderTables.size))
 ) {
   await owner.end();
   throw new Error(
@@ -270,7 +300,8 @@ try {
         .filter(
           (name) =>
             (extraBefore > 0 || !e4Tables.has(name)) &&
-            (emailBefore || name !== emailTable),
+            (emailBefore || name !== emailTable) &&
+            (preOrderBefore > 0 || !preOrderTables.has(name)),
         );
       if (
         expected.length !== before.facts.length ||

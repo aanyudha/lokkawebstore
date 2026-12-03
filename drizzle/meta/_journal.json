@@ -120,6 +120,13 @@
       "when": 1796173200000,
       "tag": "0016_customer_email_verification",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796263200000,
+      "tag": "0017_pre_orders",
+      "breakpoints": true
     }
   ]
 }

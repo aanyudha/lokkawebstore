@@ -236,7 +236,8 @@ export const reportCopy: Record<'en' | 'id', Record<string, string>> = {
     'Recorded Assets': 'Aset Tercatat',
     'Recorded Revenue': 'Pendapatan Tercatat',
     'Sales History': 'Riwayat Penjualan',
-    'completed POS / Webstore sales': 'penjualan POS / Webstore selesai',
+    'completed POS, Webstore and pre-order sales':
+      'penjualan POS, Webstore, dan pesanan khusus yang selesai',
     'Historical HPP Coverage': 'Kelengkapan HPP Historis',
     'Financial Projection': 'Proyeksi Keuangan',
     'NO RECORDED SALES': 'BELUM ADA PENJUALAN TERCATAT',
@@ -404,6 +405,9 @@ export const reportCopy: Record<'en' | 'id', Record<string, string>> = {
     Maintenance: 'Pemeliharaan',
     'Other expense': 'Biaya lainnya',
     POS: 'POS',
+    'Pre-order': 'Pesanan khusus',
+    'PO deposit': 'Uang muka pesanan khusus',
+    'PO final payment': 'Pelunasan pesanan khusus',
     Webstore: 'Webstore',
     Marketplace: 'Lokapasar',
     Manual: 'Manual',
@@ -473,8 +477,8 @@ export const reportCopy: Record<'en' | 'id', Record<string, string>> = {
       'Selisih kotor hanya membandingkan persediaan dengan stok terkonfirmasi dan biaya tercatat. Nilai jual yang digunakan dalam perbandingan ini adalah',
     'A 12-month financial projection is not shown yet because recorded operating history, historical costs and completeness evidence are not sufficient for a defensible projection.':
       'Proyeksi keuangan 12 bulan belum ditampilkan karena riwayat operasional, HPP historis, dan bukti kelengkapan data belum memadai untuk menghasilkan proyeksi yang dapat dipertanggungjawabkan.',
-    'Completed POS and Webstore sales from':
-      'Penjualan POS dan Webstore yang telah selesai sejak',
+    'Completed POS, Webstore and pre-order sales from':
+      'Penjualan POS, Webstore, dan pesanan khusus yang telah selesai sejak',
     'to the report date and time. Transaction dates use UTC. Manual income affects cash only and is not sales revenue.':
       'hingga tanggal dan waktu laporan. Tanggal transaksi menggunakan UTC. Pemasukan manual hanya memengaruhi kas dan bukan pendapatan penjualan.',
     'Recorded performance — unavailable profit measures are explained in Appendix C':
@@ -487,8 +491,8 @@ export const reportCopy: Record<'en' | 'id', Record<string, string>> = {
       'Menampilkan maksimal 200 item terjual terbaru. Biaya merupakan biaya yang dicatat saat penjualan, bukan biaya produk saat ini. Biaya yang belum tercatat ditampilkan sebagai belum tersedia.',
     'completed sales lack item records. Either gap prevents reliable total cost of sales, gross profit and net profit. The recorded item-cost subtotal covers only available costs; a zero subtotal does not mean all costs are zero.':
       'penjualan selesai belum memiliki rincian item. Salah satu kekurangan ini membuat total HPP penjualan, laba kotor, dan laba bersih belum dapat disajikan secara andal. Subtotal biaya item tercatat hanya mencakup biaya yang tersedia; subtotal nol tidak berarti seluruh biaya bernilai nol.',
-    'Revenue includes completed POS and Webstore sales only. Manual income affects cash, not sales revenue. Historical profit uses costs recorded at the time of sale; current costs do not replace missing past costs. Operating expenses include recorded manual operating expenses, not opening balances, sale receipts or cancelled entries. Planned overhead is not automatically deducted from profit.':
-      'Pendapatan hanya mencakup penjualan POS dan Webstore yang selesai. Pemasukan manual memengaruhi kas, bukan pendapatan penjualan. Laba historis menggunakan biaya yang dicatat saat penjualan; biaya saat ini tidak menggantikan biaya masa lalu yang belum tersedia. Biaya operasional mencakup biaya operasional manual yang dibukukan, bukan saldo awal, penerimaan penjualan, atau entri yang dibatalkan. Rencana biaya operasional tambahan tidak otomatis mengurangi laba.',
+    'Revenue includes completed POS sales, Webstore sales and pre-orders. Manual income and pre-order receipts affect cash only. Historical profit uses costs recorded at the time of sale; current costs do not replace missing past costs. Operating expenses include recorded manual operating expenses, not opening balances, sale receipts or cancelled entries. Planned overhead is not automatically deducted from profit.':
+      'Pendapatan mencakup penjualan POS, Webstore, dan pesanan khusus yang selesai. Pemasukan manual dan penerimaan pembayaran pesanan khusus hanya memengaruhi kas. Laba historis menggunakan biaya yang dicatat saat penjualan; biaya saat ini tidak menggantikan biaya masa lalu yang belum tersedia. Biaya operasional mencakup biaya operasional manual yang dibukukan, bukan saldo awal, penerimaan penjualan, atau entri yang dibatalkan. Rencana biaya operasional tambahan tidak otomatis mengurangi laba.',
     'Detailed eligibility: sales records must be documented as complete for consecutive calendar months immediately before the current UTC month, covering at least 30 complete days. Every completed sale must have item records and complete historical item costs. Time since the first sale alone is not evidence of reliable coverage.':
       'Syarat terperinci: kelengkapan penjualan harus didokumentasikan untuk bulan kalender berturut-turut tepat sebelum bulan UTC berjalan, dengan cakupan sedikitnya 30 hari lengkap. Setiap penjualan selesai harus memiliki rincian item dan biaya historis item yang lengkap. Lamanya waktu sejak penjualan pertama saja bukan bukti kelengkapan data yang andal.',
     'Annualized amount = actual total for eligible months × 12 ÷ number of complete months, truncated toward zero to whole Rupiah. Expense and net-profit projections also require confirmed expense records for every included month. One-day or incomplete history is not annualized.':

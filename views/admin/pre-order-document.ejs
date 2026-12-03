@@ -1,0 +1,35 @@
+<article class="admin-content po-document investor-report">
+  <header class="report-heading">
+    <img src="/images/brand/lokka-logo.webp" alt="LOKKA" width="150" height="75" />
+    <h2><%= documentTitle %></h2>
+    <p><strong><%= receipt ? receipt.payment.receiptNumber : invoice.invoiceNumber %></strong></p>
+    <button class="report-screen-only" type="button" data-print-report>Print</button>
+  </header>
+  <dl>
+    <dt>PO number</dt><dd><%= order.poNumber %></dd>
+    <dt>Customer</dt><dd><%= order.customerName %></dd>
+    <% if (receipt) { %>
+      <dt>Date received</dt><dd><%= localTime(receipt.payment.paidAt) %></dd>
+      <dt>Agreed total</dt><dd><%= formatIdr(order.agreedTotal) %></dd>
+      <dt>Deposit received</dt><dd><%= formatIdr(receipt.payment.amount) %></dd>
+      <dt>Total payments at receipt</dt><dd><%= formatIdr(receipt.payment.paidTotalAfter) %></dd>
+      <dt>Remaining balance at receipt</dt><dd><%= formatIdr(balanceDue(order.agreedTotal, receipt.payment.paidTotalAfter)) %></dd>
+      <dt>Payment method</dt><dd><%= receipt.payment.method.replaceAll('_', ' ') %></dd>
+      <dt>Reference</dt><dd><%= receipt.payment.reference ?? '—' %></dd>
+      <dt>Recorded by</dt><dd><%= receipt.staff %></dd>
+    <% } else { %>
+      <dt>Issued</dt><dd><%= localTime(invoice.issuedAt) %></dd>
+      <% if (invoice.dueDate) { %><dt>Due date</dt><dd><%= invoice.dueDate %></dd><% } %>
+    <% } %>
+    <% if (order.notes) { %><dt>Notes</dt><dd><%= order.notes %></dd><% } %>
+  </dl>
+  <% if (invoice) { %>
+  <div class="table-scroll" tabindex="0" role="region" aria-label="Invoice items">
+    <table><thead><tr><th scope="col">Description</th><th scope="col">Quantity</th><th scope="col">Unit price</th><th scope="col">Line total</th></tr></thead>
+      <tbody><% for (const item of items) { %><tr><th scope="row"><%= item.description %></th><td><%= item.quantity %></td><td><%= formatIdr(item.unitPrice) %></td><td><%= formatIdr(item.lineTotal) %></td></tr><% } %></tbody>
+    </table>
+  </div>
+  <dl><dt>Agreed total</dt><dd><%= formatIdr(invoice.total) %></dd><dt>Payment credit at issue</dt><dd><%= formatIdr(invoice.credit) %></dd><dt>Amount due at issue</dt><dd><strong><%= formatIdr(invoice.amountDue) %></strong></dd></dl>
+  <% if (invoice.instructions) { %><h3>Payment instructions</h3><p><%= invoice.instructions %></p><% } %>
+  <% } %>
+</article>

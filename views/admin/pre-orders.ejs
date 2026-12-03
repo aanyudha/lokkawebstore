@@ -1,0 +1,18 @@
+<div class="admin-content">
+  <form method="get" action="<%= url %>" class="form-stack order-filters" role="search" aria-label="Search pre-orders">
+    <label>Search pre-orders<input type="search" name="q" maxlength="200" value="<%= listing.q %>" placeholder="PO number, customer, email or phone" /></label>
+    <label>Status<select name="status"><option value="all">All</option><% for (const key of statuses) { %><option value="<%= key %>" <%= status === key ? 'selected' : '' %>><%= statusLabels[key] %></option><% } %></select></label>
+    <div><button type="submit">Apply filters</button> <a href="<%= url %>">Clear</a></div>
+  </form>
+  <% if (!rows.length) { %><p>No pre-orders found.</p><% } else { %>
+  <div class="table-scroll" tabindex="0" role="region" aria-label="Pre-orders">
+    <table>
+      <thead><tr><th scope="col">PO</th><th scope="col">Customer</th><th scope="col">Created</th><th scope="col">Total</th><th scope="col">DP required</th><th scope="col">Paid</th><th scope="col">Balance</th><th scope="col">Status</th><th scope="col">Target date</th><th scope="col">Action</th></tr></thead>
+      <tbody><% for (const {order, paid} of rows) { %>
+        <tr><th scope="row"><%= order.poNumber %></th><td><%= order.customerName %></td><td><%= localTime(order.createdAt) %></td><td><%= formatIdr(order.agreedTotal) %></td><td><%= formatIdr(order.depositRequired) %></td><td><%= formatIdr(paid) %></td><td><%= order.status === 'CANCELLED' ? '—' : formatIdr(balanceDue(order.agreedTotal, paid)) %></td><td><%- include('../partials/admin/status-badge.ejs', {status: statusLabels[order.status]}) %></td><td><%= order.targetDate ?? '—' %></td><td><a href="<%= url %>/<%= order.poNumber %>" aria-label="View <%= order.poNumber %>">View</a></td></tr>
+      <% } %></tbody>
+    </table>
+  </div>
+  <% } %>
+  <%- include('../partials/admin/list-pagination.ejs', {paginationLabel: 'Pre-order pages'}) %>
+</div>
