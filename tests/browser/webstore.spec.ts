@@ -314,7 +314,7 @@ test('cart, delivery selection and review create an immutable unpaid order in EN
       path: 'test-results/e1-order-history.png',
       fullPage: true,
     });
-    await page.getByRole('link', { name: 'Orders', exact: true }).click();
+    await page.getByRole('link', { name: 'All orders', exact: true }).click();
     await page
       .getByRole('link', { name: `View order ${number}`, exact: true })
       .click();

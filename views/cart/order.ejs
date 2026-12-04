@@ -1,7 +1,11 @@
-<main id="main" class="catalog-page shop-page">
-  <h1><%= order.orderNumber %></h1>
-  <p><time datetime="<%= order.createdAt.toISOString() %>"><%= localTime(order.createdAt) %></time></p>
-  <p data-order-status><%= t('shop.history.status.' + status) %></p>
+<main id="main" class="account-hub account-order-detail">
+  <header class="account-hub-header" data-order-state="<%= status %>">
+    <p class="account-eyebrow"><%= t('account.orders.detail') %></p>
+    <h1><%= order.orderNumber %></h1>
+    <p class="account-hub-meta"><time datetime="<%= order.createdAt.toISOString() %>"><%= localTime(order.createdAt) %></time></p>
+    <p data-order-status><%= t('shop.history.status.' + status) %></p>
+  </header>
+  <%- include('../partials/account-navigation.ejs', { current: 'order' }) %>
   <% if (error) { %><p class="account-error" role="alert"><%= t(error) %></p><% } %>
 
   <section aria-labelledby="order-items">
@@ -85,5 +89,4 @@
       <button class="btn btn-secondary" type="submit"><%= t('shop.cancel') %></button>
     </form>
   <% } %>
-  <div class="account-actions"><a href="<%= paths.orders %>"><%= t('shop.orders') %></a><a href="<%= paths.shopping %>"><%= t('shop.continueShopping') %></a></div>
 </main>

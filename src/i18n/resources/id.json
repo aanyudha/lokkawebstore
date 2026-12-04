@@ -80,7 +80,15 @@
     "metaDescription": "Masuk ke akun LOKKA Anda untuk mengelola profil dan preferensi.",
     "eyebrow": "Akun LOKKA",
     "backToAccount": "Kembali ke akun",
-    "continueShopping": "Kembali ke koleksi",
+    "continueShopping": "Lanjut belanja",
+    "navigation": "Navigasi akun",
+    "orders": {
+      "intro": "Lacak pesanan LOKKA Anda, baik yang sedang diproses maupun yang sudah selesai.",
+      "all": "Semua pesanan",
+      "detail": "Detail pesanan",
+      "noOrders": "Belum ada pesanan",
+      "emptyDescription": "Pesanan LOKKA Anda akan tampil di sini setelah checkout."
+    },
     "login": {
       "eyebrow": "Masuk",
       "title": "Selamat datang kembali",
@@ -100,13 +108,14 @@
     "home": {
       "eyebrow": "Akun Anda",
       "title": "Halo, {{name}}",
-      "subtitle": "Kelola profil dan keamanan akun Anda.",
-      "signedInAs": "Masuk sebagai {{email}}",
+      "viewOrders": "Lihat pesanan",
+      "details": "Detail akun",
       "profileTitle": "Profil",
       "profileText": "Perbarui nama yang kami gunakan di seluruh LOKKA.",
-      "passwordTitle": "Kata sandi",
+      "passwordTitle": "Keamanan",
       "passwordText": "Ubah kata sandi Anda dan keluarkan sesi lain.",
-      "manage": "Kelola",
+      "manageProfile": "Kelola profil",
+      "manageSecurity": "Kelola keamanan",
       "logout": "Keluar"
     },
     "profile": {
@@ -120,7 +129,7 @@
     },
     "password": {
       "eyebrow": "Keamanan",
-      "title": "Kata sandi",
+      "title": "Keamanan",
       "subtitle": "Pilih kata sandi kuat yang tidak Anda gunakan di tempat lain.",
       "current": "Kata sandi saat ini",
       "new": "Kata sandi baru",
@@ -322,7 +331,7 @@
         "delivered": "Terkirim"
       },
       "filters": {
-        "all": "Semua",
+        "all": "Semua pesanan",
         "waiting": "Menunggu pembayaran",
         "processing": "Diproses",
         "shipped": "Dikirim",

@@ -1,0 +1,13 @@
+<% const accountPage = current === 'home' || current === 'settings'; %>
+<nav class="account-nav" aria-label="<%= t('account.navigation') %>">
+  <div class="account-nav-sections">
+    <a href="<%= paths.account %>" <% if (accountPage) { %>aria-current="<%= current === 'home' ? 'page' : 'location' %>"<% } %>><%= t('nav.account') %></a>
+    <a href="<%= paths.orders %>" <% if (!accountPage) { %>aria-current="<%= current === 'orders' ? 'page' : 'location' %>"<% } %>><% if (current === 'order') { %><span aria-hidden="true">&larr;</span> <%= t('account.orders.all') %><% } else { %><%= t('shop.orders') %><% } %></a>
+  </div>
+  <div class="account-nav-actions">
+    <% if (current === 'home') { %>
+      <a class="btn btn-primary" href="<%= paths.orders %>"><%= t('account.home.viewOrders') %></a>
+    <% } %>
+    <a class="account-hub-link" href="<%= paths.shopping %>"><%= t('account.continueShopping') %> <span aria-hidden="true">&rarr;</span></a>
+  </div>
+</nav>

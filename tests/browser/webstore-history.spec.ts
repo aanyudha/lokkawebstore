@@ -7,7 +7,8 @@ import {
 
 test('customer history filters, paginates and shows payment and delivery facts privately', async ({
   page,
-}) => {
+}, info) => {
+  test.setTimeout(120000);
   const fixture = await orderHistoryFixture(async () => {
     throw new Error('Browsing requested payment transport');
   });
@@ -45,6 +46,54 @@ test('customer history filters, paginates and shows payment and delivery facts p
       cards.filter({ has: page.getByRole('heading', { name: number }) });
     await expect(cards).toHaveCount(12);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Orders');
+    const nav = page.getByRole('navigation', { name: 'Account navigation' });
+    await expect(nav.locator('[aria-current="page"]')).toHaveText('Orders');
+    await expect(
+      nav.getByRole('link', { name: 'Account', exact: true }),
+    ).toHaveAttribute('href', '/account');
+    await expect(
+      nav.getByRole('link', { name: 'Continue shopping' }),
+    ).toHaveAttribute('href', '/collections');
+    const viewports = [
+      { width: 320, height: 700 },
+      { width: 360, height: 800 },
+      { width: 390, height: 844 },
+      { width: 430, height: 932 },
+      { width: 768, height: 1024 },
+      { width: 1024, height: 768 },
+      { width: 1440, height: 900 },
+      { width: 1920, height: 1080 },
+    ];
+    async function checkWidths(screen: string) {
+      for (const viewport of viewports) {
+        await page.setViewportSize(viewport);
+        expect(
+          await page.evaluate(() => document.documentElement.scrollWidth),
+        ).toBeLessThanOrEqual(viewport.width);
+        await expect(
+          nav.getByRole('link', { name: 'Continue shopping' }),
+        ).toBeInViewport({ ratio: 1 });
+        const heading = page
+          .getByRole('heading', { level: screen === 'orders' ? 2 : 1 })
+          .first();
+        await expect(heading).toBeInViewport({ ratio: 1 });
+        if (screen === 'order-detail') {
+          const items = page.locator('.shop-table-wrap');
+          expect(
+            await items.evaluate(
+              (node) => node.scrollWidth <= node.clientWidth,
+            ),
+          ).toBe(true);
+        }
+        if ([320, 390, 1440].includes(viewport.width)) {
+          await page.screenshot({
+            path: info.outputPath(`${screen}-${viewport.width}.png`),
+          });
+        }
+      }
+    }
+    await checkWidths('orders');
+    await page.setViewportSize({ width: 390, height: 844 });
     async function filter(value: string) {
       await page
         .getByLabel('Order status', { exact: true })
@@ -70,6 +119,14 @@ test('customer history filters, paginates and shows payment and delivery facts p
     await expect(page.locator('[data-order-status]')).toHaveText(
       'Waiting for payment',
     );
+    await expect(nav.locator('[aria-current="location"]')).toHaveText(
+      /All orders/,
+    );
+    await expect(nav.getByRole('link', { name: 'All orders' })).toHaveAttribute(
+      'href',
+      '/account/orders',
+    );
+    await checkWidths('order-detail');
     await expect(
       page.getByRole('button', { name: 'Pay now', exact: true }),
     ).toBeVisible();
@@ -132,8 +189,17 @@ test('customer history filters, paginates and shows payment and delivery facts p
       historyBase + '/id/akun/pesanan/' + fixture.delivered.orderNumber,
     );
     await expect(page.locator('[data-order-status]')).toHaveText('Terkirim');
+    const idNav = page.getByRole('navigation', { name: 'Navigasi akun' });
+    await expect(idNav.locator('[aria-current="location"]')).toHaveText(
+      /Semua pesanan/,
+    );
+    await expect(
+      idNav.getByRole('link', { name: 'Lanjut belanja' }),
+    ).toHaveAttribute('href', '/id/koleksi');
     await expect(page.getByText('Nomor resi', { exact: true })).toBeVisible();
     await expect(page.getByText('Rp18.765', { exact: true })).toHaveCount(0);
+    await idNav.getByRole('link', { name: 'Lanjut belanja' }).click();
+    await expect(page).toHaveURL(historyBase + '/id/koleksi');
 
     await page.goto(history);
     await filter('cancelled');

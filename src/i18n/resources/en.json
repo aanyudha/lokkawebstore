@@ -80,7 +80,15 @@
     "metaDescription": "Sign in to your LOKKA account to manage your profile and preferences.",
     "eyebrow": "LOKKA Account",
     "backToAccount": "Back to account",
-    "continueShopping": "Back to collections",
+    "continueShopping": "Continue shopping",
+    "navigation": "Account navigation",
+    "orders": {
+      "intro": "Track your current and previous LOKKA orders.",
+      "all": "All orders",
+      "detail": "Order details",
+      "noOrders": "No orders yet",
+      "emptyDescription": "Your LOKKA orders will appear here after checkout."
+    },
     "login": {
       "eyebrow": "Sign in",
       "title": "Welcome back",
@@ -100,13 +108,14 @@
     "home": {
       "eyebrow": "Your account",
       "title": "Hello, {{name}}",
-      "subtitle": "Manage your profile and account security.",
-      "signedInAs": "Signed in as {{email}}",
+      "viewOrders": "View orders",
+      "details": "Account details",
       "profileTitle": "Profile",
       "profileText": "Update the name we use across LOKKA.",
-      "passwordTitle": "Password",
+      "passwordTitle": "Security",
       "passwordText": "Change your password and sign out other sessions.",
-      "manage": "Manage",
+      "manageProfile": "Manage profile",
+      "manageSecurity": "Manage security",
       "logout": "Sign out"
     },
     "profile": {
@@ -120,7 +129,7 @@
     },
     "password": {
       "eyebrow": "Security",
-      "title": "Password",
+      "title": "Security",
       "subtitle": "Choose a strong password you do not use anywhere else.",
       "current": "Current password",
       "new": "New password",
@@ -322,7 +331,7 @@
         "delivered": "Delivered"
       },
       "filters": {
-        "all": "All",
+        "all": "All orders",
         "waiting": "Waiting for payment",
         "processing": "Processing",
         "shipped": "Shipped",

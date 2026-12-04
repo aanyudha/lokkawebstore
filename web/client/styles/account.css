@@ -23,10 +23,6 @@
   overflow: hidden;
 }
 
-.account-shell--single {
-  max-width: 56rem;
-}
-
 .account-aside {
   display: flex;
   flex-direction: column;
@@ -65,18 +61,8 @@
   max-width: 34ch;
 }
 
-.account-meta {
-  font-size: 0.85rem;
-  color: var(--color-text-muted);
-  margin-top: var(--space-sm);
-}
-
 .account-panel {
   padding: var(--space-2xl) var(--space-xl);
-}
-
-.account-panel--wide {
-  padding: var(--space-3xl) var(--space-2xl);
 }
 
 /* ── Feedback ── */
@@ -199,25 +185,117 @@
   padding-bottom: 2px;
 }
 
-/* ── Overview cards ── */
+/* ── Signed-in account ── */
+
+.account-hub {
+  max-width: 70rem;
+  margin-inline: auto;
+  padding: clamp(1.75rem, 5vw, 4.5rem) clamp(1rem, 4vw, 2.5rem) 1rem;
+  overflow-wrap: anywhere;
+}
+
+.account-hub-header {
+  display: grid;
+  gap: var(--space-sm);
+}
+
+.account-hub-header h1 {
+  font-size: clamp(1.9rem, 4vw, 3.25rem);
+}
+
+.account-hub-meta {
+  color: var(--color-text-secondary);
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+.account-nav {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  margin-block: var(--space-lg);
+  border-block: 1px solid var(--color-border);
+}
+
+.account-nav-sections,
+.account-nav-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-lg);
+}
+
+.account-nav-sections a {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  min-height: 44px;
+  padding-inline: 0.5rem;
+  border-block: 2px solid transparent;
+  color: var(--color-text-secondary);
+  font-size: 0.9rem;
+}
+
+.account-nav-sections a:hover,
+.account-nav-sections a[aria-current] {
+  border-bottom-color: var(--color-brand);
+  color: var(--color-brand);
+}
+
+.account-nav-sections a[aria-current] {
+  font-weight: 650;
+}
+
+.account-nav-actions {
+  width: 100%;
+}
+
+.account-hub .btn {
+  min-height: 44px;
+  line-height: 1.25;
+  text-align: center;
+}
+
+.account-nav-actions .btn {
+  width: 100%;
+  margin-top: var(--space-sm);
+}
+
+.account-hub-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  min-height: 44px;
+  width: fit-content;
+  font-size: 0.875rem;
+  font-weight: 550;
+  color: var(--color-brand);
+  text-decoration: underline;
+  text-decoration-color: var(--color-brand-muted);
+  text-underline-offset: 0.22em;
+}
+
+.account-hub-link:hover {
+  text-decoration-color: currentColor;
+}
 
 .account-cards {
   display: grid;
-  gap: var(--space-lg);
-  margin-top: var(--space-xl);
+  gap: var(--space-md);
+  margin-top: var(--space-sm);
 }
 
 .account-card {
   display: flex;
   flex-direction: column;
-  gap: var(--space-sm);
-  padding: var(--space-lg);
+  gap: var(--space-xs);
+  padding: var(--space-md) clamp(1rem, 3vw, 1.75rem);
   border: 1px solid var(--color-border);
   background: var(--color-warm-white);
 }
 
-.account-card h2 {
-  font-size: 1.1rem;
+.account-card h3 {
+  font-size: 1.25rem;
 }
 
 .account-card p {
@@ -226,8 +304,210 @@
   flex: 1;
 }
 
-.account-card .btn {
-  align-self: flex-start;
+.account-sign-out {
+  margin-top: var(--space-lg);
+  padding-top: var(--space-sm);
+  border-top: 1px solid var(--color-border);
+}
+
+.account-sign-out button {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.account-settings {
+  max-width: 36rem;
+}
+
+.account-settings .account-submit {
+  width: fit-content;
+  max-width: 100%;
+}
+
+.account-settings :is(input, button):focus-visible,
+.account-order-filter select:focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 2px;
+}
+
+.account-order-filter {
+  display: grid;
+  align-items: end;
+  gap: var(--space-sm);
+  margin-bottom: var(--space-md);
+}
+
+.account-order-filter select {
+  min-height: 44px;
+  padding-inline: 0.75rem;
+}
+
+.account-orders-empty {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-sm);
+  padding: clamp(1rem, 4vw, 2.25rem);
+  border: 1px solid var(--color-border);
+  background: var(--color-warm-white);
+}
+
+.account-orders-empty h2 {
+  font-size: 1.25rem;
+}
+
+.account-orders-empty p {
+  color: var(--color-text-secondary);
+}
+
+.account-orders-empty .btn {
+  margin-top: var(--space-sm);
+}
+
+.account-order-pages {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm) var(--space-lg);
+  margin-top: var(--space-lg);
+  border-top: 1px solid var(--color-border);
+}
+
+.account-hub [data-order-status] {
+  width: fit-content;
+  margin-top: var(--space-xs);
+  padding: 0.2rem 0.6rem;
+  background: var(--color-brand-bg);
+  color: var(--color-brand);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.account-hub
+  :is(
+    [data-order-state='WAITING_FOR_PAYMENT'],
+    [data-order-state='PAYMENT_REVIEW']
+  )
+  [data-order-status] {
+  background: #f5eddb;
+  color: #69471f;
+}
+
+.account-hub
+  :is(
+    [data-order-state='SHIPPED'],
+    [data-order-state='DELIVERED'],
+    [data-order-state='COMPLETED']
+  )
+  [data-order-status] {
+  background: #e9efe6;
+  color: #36503a;
+}
+
+.account-hub [data-order-state='CANCELLED'] [data-order-status] {
+  background: #f5e9e6;
+  color: #743d37;
+}
+
+.account-order-detail > section {
+  min-width: 0;
+  margin-block: var(--space-md);
+  padding: clamp(1rem, 3vw, 1.75rem);
+  border: 1px solid var(--color-border);
+}
+
+.account-order-detail > section h2 {
+  margin-bottom: var(--space-sm);
+  font-size: 1.2rem;
+}
+
+.account-order-detail > section h2:not(:first-child),
+.account-order-detail > section form {
+  margin-top: var(--space-md);
+}
+
+.account-order-detail dl {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-xs) var(--space-md);
+  max-width: 36rem;
+  margin-block: var(--space-sm);
+  font-size: 0.875rem;
+}
+
+.account-order-detail dd {
+  margin: 0;
+}
+
+.account-order-detail dt {
+  color: var(--color-text-secondary);
+}
+
+.account-order-detail ol {
+  padding-inline-start: 1.25rem;
+  list-style: decimal;
+}
+
+.account-order-detail .shop-table {
+  min-width: 0;
+}
+
+@media (width < 640px) {
+  .account-order-detail .account-hub-header h1 {
+    font-size: clamp(1.5rem, 7vw, 1.9rem);
+  }
+
+  .account-order-detail .shop-table {
+    table-layout: fixed;
+    font-size: 0.75rem;
+  }
+
+  .account-order-detail .shop-table :is(th, td) {
+    padding: var(--space-sm) 0.1875rem;
+    overflow-wrap: anywhere;
+  }
+
+  .account-order-detail .shop-table th {
+    font-size: 0.6875rem;
+    letter-spacing: normal;
+    text-transform: none;
+  }
+
+  .account-order-detail .shop-table thead th:first-child {
+    width: 27%;
+  }
+
+  .account-order-detail .shop-table thead th:nth-child(3) {
+    width: 20%;
+  }
+}
+
+@media (min-width: 640px) {
+  .account-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .account-order-filter {
+    grid-template-columns: minmax(12rem, 18rem) auto;
+    justify-content: start;
+  }
+}
+
+@media (min-width: 768px) {
+  .account-nav {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--space-md);
+    padding-block: var(--space-xs);
+  }
+
+  .account-nav-actions,
+  .account-nav-actions .btn {
+    width: auto;
+    margin: 0;
+  }
 }
 
 .account-actions {
@@ -276,10 +556,6 @@
     align-items: stretch;
   }
 
-  .account-shell--single {
-    grid-template-columns: 1fr;
-  }
-
   .account-aside {
     padding: var(--space-3xl) var(--space-2xl);
     justify-content: center;
@@ -287,9 +563,5 @@
 
   .account-panel {
     padding: var(--space-3xl) var(--space-2xl);
-  }
-
-  .account-cards {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

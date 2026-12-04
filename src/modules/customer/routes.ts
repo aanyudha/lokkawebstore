@@ -5,6 +5,7 @@ import { hashToken, token, tokenMatches } from '../auth/service.js';
 import { locales, orderedLocales, type LocaleCode } from '../../i18n/index.js';
 import { t } from '../../i18n/translator.js';
 import { FormError, type Form } from '../catalog/validation.js';
+import { shopPaths } from '../cart/paths.js';
 import {
   createCustomerAuth,
   verificationCsrf,
@@ -122,6 +123,7 @@ export async function registerCustomer(
         id: paths.id[page],
       },
       routes,
+      paths: shopPaths[locale],
       t: (key: string, interp?: Record<string, string | number>) =>
         t(locale, key, interp),
       csrf: '',

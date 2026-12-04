@@ -13,7 +13,8 @@ import {
 
 test('customer account pages render across viewports and stay accessible', async ({
   page,
-}) => {
+}, info) => {
+  test.setTimeout(120000);
   const run = randomUUID();
   const email = `browser-${run}@example.test`;
   const password = 'kata-sandi-browser-123';
@@ -34,7 +35,16 @@ test('customer account pages render across viewports and stay accessible', async
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
 
-  const widths = [1440, 1024, 768, 430, 390, 375, 360];
+  const viewports = [
+    { width: 320, height: 700 },
+    { width: 360, height: 800 },
+    { width: 390, height: 844 },
+    { width: 430, height: 932 },
+    { width: 768, height: 1024 },
+    { width: 1024, height: 768 },
+    { width: 1440, height: 900 },
+    { width: 1920, height: 1080 },
+  ];
   const checkLayout = async (name: string, path: string, expected: string) => {
     const response = await page.goto(`${env.appUrl}${path}`, {
       waitUntil: 'networkidle',
@@ -52,14 +62,14 @@ test('customer account pages render across viewports and stay accessible', async
       ),
     ).toBe(true);
     await page.screenshot({
-      path: `test-results/${name}-${page.viewportSize()?.width}.png`,
+      path: info.outputPath(`${name}-${page.viewportSize()?.width}.png`),
       fullPage: true,
     });
   };
 
   try {
-    for (const width of widths) {
-      await page.setViewportSize({ width, height: 900 });
+    for (const viewport of viewports) {
+      await page.setViewportSize(viewport);
       await checkLayout('account-login', '/account/login', 'Welcome back');
       await checkLayout(
         'account-register',
@@ -90,17 +100,91 @@ test('customer account pages render across viewports and stay accessible', async
     await submitBrowserCode(page, mail);
     await expect(page).toHaveURL(`${env.appUrl}/account`);
 
-    for (const width of widths) {
-      await page.setViewportSize({ width, height: 900 });
+    const nav = page.getByRole('navigation', { name: 'Account navigation' });
+    const orders = nav.getByRole('link', { name: 'Orders', exact: true });
+    const shopping = nav.getByRole('link', {
+      name: 'Continue shopping',
+      exact: true,
+    });
+    for (const viewport of viewports) {
+      await page.setViewportSize(viewport);
       await checkLayout('account-home', '/account', 'Peraga Akun');
+      await expect(
+        nav.getByRole('link', { name: 'Account', exact: true }),
+      ).toHaveAttribute('aria-current', 'page');
+      await expect(orders).toHaveAttribute('href', '/account/orders');
+      await expect(shopping).toHaveAttribute('href', '/collections');
+      await expect(
+        nav.getByRole('link', { name: 'View orders', exact: true }),
+      ).toBeInViewport({ ratio: 1 });
+      await expect(shopping).toBeInViewport({ ratio: 1 });
       await checkLayout('account-profile', '/account/profile', 'Profile');
+      await expect(nav.locator('[aria-current="location"]')).toHaveText(
+        'Account',
+      );
       await checkLayout('account-password', '/account/password', 'Current');
+      await expect(nav.locator('[aria-current="location"]')).toHaveText(
+        'Account',
+      );
     }
 
-    await page.setViewportSize({ width: 390, height: 900 });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await checkLayout('account-home-id', '/id/akun', 'Halo, Peraga Akun');
+    const idNav = page.getByRole('navigation', { name: 'Navigasi akun' });
+    await expect(
+      idNav.getByRole('link', { name: 'Lihat pesanan' }),
+    ).toBeInViewport({ ratio: 1 });
+    const idShopping = idNav.getByRole('link', { name: 'Lanjut belanja' });
+    await expect(idShopping).toHaveAttribute('href', '/id/koleksi');
+    await idNav.getByRole('link', { name: 'Lihat pesanan' }).click();
+    await expect(page).toHaveURL(env.appUrl + '/id/akun/pesanan');
+    await expect(idNav.locator('[aria-current="page"]')).toHaveText('Pesanan');
+    await expect(
+      page.getByRole('heading', { name: 'Belum ada pesanan' }),
+    ).toBeVisible();
+    await page.screenshot({
+      path: info.outputPath('account-orders-empty-390.png'),
+      fullPage: true,
+    });
+    await page
+      .getByRole('link', { name: 'Jelajahi koleksi', exact: true })
+      .click();
+    await expect(page).toHaveURL(env.appUrl + '/id/koleksi');
+
     await page.goto(`${env.appUrl}/id/akun/profil`);
     await expect(page.locator('main h1')).toHaveText('Profil');
-    await page.goto(`${env.appUrl}/account`);
+    await expect(idNav.locator('[aria-current="location"]')).toHaveText('Akun');
+    await page.getByLabel('Nama lengkap').fill('Peraga LOKKA');
+    await page.getByRole('button', { name: 'Simpan perubahan' }).click();
+    await expect(page.getByRole('status')).toContainText(
+      'Profil Anda telah diperbarui.',
+    );
+    await page.goto(`${env.appUrl}/account/password`);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+      'Security',
+    );
+    await page.getByLabel('Current password', { exact: true }).fill(password);
+    await page
+      .getByLabel('New password', { exact: true })
+      .fill(password + '-new');
+    await page
+      .getByLabel('Confirm new password', { exact: true })
+      .fill(password + '-new');
+    await page.getByRole('button', { name: 'Update password' }).click();
+    await expect(page).toHaveURL(
+      new RegExp('/account\\?status=passwordUpdated$'),
+    );
+    await expect(
+      page.getByRole('heading', { name: 'Hello, Peraga LOKKA' }),
+    ).toBeVisible();
+    const activeAccount = nav.getByRole('link', {
+      name: 'Account',
+      exact: true,
+    });
+    await activeAccount.focus();
+    await page.keyboard.press('Tab');
+    await expect(orders).toBeFocused();
+    await expect(orders).toHaveCSS('outline-style', 'solid');
     await page.getByRole('button', { name: 'Sign out', exact: true }).click();
     await expect(page).toHaveURL(`${env.appUrl}/account/login`);
 

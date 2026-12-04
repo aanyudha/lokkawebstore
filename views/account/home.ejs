@@ -1,37 +1,32 @@
-<% const accountT = typeof t === 'function' ? t : (k) => k; %>
-<% const accountRoutes = routes || {}; %>
-<main id="main" class="account">
-  <div class="account-shell account-shell--single">
-    <section class="account-panel account-panel--wide">
-      <% if (notice) { %>
-      <div class="account-notice" role="status"><%= notice %></div>
-      <% } %>
-      <p class="account-eyebrow"><%= accountT('account.home.eyebrow') %></p>
-      <h1 class="account-heading"><%= accountT('account.home.title', { name: profile.name }) %></h1>
-      <p class="account-lead"><%= accountT('account.home.subtitle') %></p>
-      <p class="account-meta"><%= accountT('account.home.signedInAs', { email: values.email }) %></p>
+<main id="main" class="account-hub">
+  <% if (notice) { %>
+    <div class="account-notice" role="status"><%= notice %></div>
+  <% } %>
+  <header class="account-hub-header">
+    <p class="account-eyebrow"><%= t('account.home.eyebrow') %></p>
+    <h1><%= t('account.home.title', { name: profile.name }) %></h1>
+    <p class="account-hub-meta"><%= values.email %></p>
+  </header>
+  <%- include('../partials/account-navigation.ejs', { current: 'home' }) %>
 
-      <div class="account-cards">
-        <article class="account-card">
-          <h2><%= accountT('account.home.profileTitle') %></h2>
-          <p><%= accountT('account.home.profileText') %></p>
-          <a class="btn btn-secondary" href="<%= accountRoutes.profile %>"><%= accountT('account.home.manage') %></a>
-        </article>
-        <article class="account-card">
-          <h2><%= accountT('account.home.passwordTitle') %></h2>
-          <p><%= accountT('account.home.passwordText') %></p>
-          <a class="btn btn-secondary" href="<%= accountRoutes.password %>"><%= accountT('account.home.manage') %></a>
-        </article>
-      </div>
+  <section class="account-hub-details" aria-labelledby="account-details">
+    <h2 id="account-details" class="account-eyebrow"><%= t('account.home.details') %></h2>
+    <div class="account-cards">
+      <article class="account-card">
+        <h3><%= t('account.home.profileTitle') %></h3>
+        <p><%= t('account.home.profileText') %></p>
+        <a class="account-hub-link" href="<%= routes.profile %>"><%= t('account.home.manageProfile') %> <span aria-hidden="true">&rarr;</span></a>
+      </article>
+      <article class="account-card">
+        <h3><%= t('account.home.passwordTitle') %></h3>
+        <p><%= t('account.home.passwordText') %></p>
+        <a class="account-hub-link" href="<%= routes.password %>"><%= t('account.home.manageSecurity') %> <span aria-hidden="true">&rarr;</span></a>
+      </article>
+    </div>
+  </section>
 
-      <div class="account-actions">
-        <a href="<%= locale === 'id' ? '/id/akun/pesanan' : '/account/orders' %>"><%= accountT('shop.orders') %></a>
-        <a class="text-link" href="<%= locale === 'id' ? '/id/koleksi' : '/collections' %>"><%= accountT('account.continueShopping') %></a>
-        <form method="post" action="<%= accountRoutes.logout %>">
-          <input type="hidden" name="csrf" value="<%= csrf %>" />
-          <button class="btn btn-primary" type="submit"><%= accountT('account.home.logout') %></button>
-        </form>
-      </div>
-    </section>
-  </div>
+  <form class="account-sign-out" method="post" action="<%= routes.logout %>">
+    <input type="hidden" name="csrf" value="<%= csrf %>" />
+    <button class="account-hub-link" type="submit"><%= t('account.home.logout') %></button>
+  </form>
 </main>

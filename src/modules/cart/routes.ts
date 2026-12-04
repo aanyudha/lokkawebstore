@@ -6,6 +6,7 @@ import { t } from '../../i18n/translator.js';
 import { tokenMatches } from '../auth/service.js';
 import { FormError, formatIdr, type Form } from '../catalog/validation.js';
 import { createCartService } from './service.js';
+import { shopPaths } from './paths.js';
 import { createOrderService } from '../orders/service.js';
 import {
   createOrderHistory,
@@ -26,22 +27,6 @@ import {
   type createPaymentService,
 } from '../payments/service.js';
 
-export const shopPaths = {
-  en: {
-    cart: '/cart',
-    orders: '/account/orders',
-    login: '/account/login',
-    account: '/account',
-    shopping: '/collections',
-  },
-  id: {
-    cart: '/id/keranjang',
-    orders: '/id/akun/pesanan',
-    login: '/id/akun/masuk',
-    account: '/id/akun',
-    shopping: '/id/koleksi',
-  },
-};
 const form = (request: FastifyRequest) => (request.body ?? {}) as Form;
 
 export async function registerCart(

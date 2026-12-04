@@ -1,39 +1,59 @@
-<main id="main" class="catalog-page shop-page">
-  <h1><%= t('shop.orders') %></h1>
-  <form method="get" action="<%= paths.orders %>" class="account-actions">
-    <label for="order-status-filter"><%= t('shop.history.filter') %></label>
-    <select id="order-status-filter" name="status">
-      <% for (const option of filters) { %>
-        <option value="<%= option %>" <%= option === filter ? 'selected' : '' %>><%= t('shop.history.filters.' + option) %></option>
-      <% } %>
-    </select>
+<main id="main" class="account-hub">
+  <header class="account-hub-header">
+    <p class="account-eyebrow"><%= t('account.home.eyebrow') %></p>
+    <h1><%= t('shop.orders') %></h1>
+    <p class="account-hub-meta"><%= t('account.orders.intro') %></p>
+  </header>
+  <%- include('../partials/account-navigation.ejs', { current: 'orders' }) %>
+
+  <form method="get" action="<%= paths.orders %>" class="account-order-filter">
+    <div class="account-field">
+      <label for="order-status-filter"><%= t('shop.history.filter') %></label>
+      <select id="order-status-filter" name="status">
+        <% for (const option of filters) { %>
+          <option value="<%= option %>" <%= option === filter ? 'selected' : '' %>><%= t('shop.history.filters.' + option) %></option>
+        <% } %>
+      </select>
+    </div>
     <button type="submit" class="btn btn-secondary"><%= t('shop.history.apply') %></button>
   </form>
-  <% if (!orders.length) { %><p><%= t(filter === 'all' && page === 1 ? 'shop.noOrders' : 'shop.history.noResults') %></p><% } %>
-  <ul class="shop-orders">
-    <% for (const order of orders) { %>
-      <li data-history-order>
-        <h2><%= order.orderNumber %></h2>
-        <p><time datetime="<%= order.createdAt.toISOString() %>"><%= localTime(order.createdAt) %></time></p>
-        <p data-order-status><%= t('shop.history.status.' + order.status) %></p>
-        <dl>
-          <dt><%= t('shop.history.items') %></dt><dd data-item-count><%= formatCount(order.itemCount) %></dd>
-          <dt><%= t('shop.checkoutTotal') %></dt><dd><%= formatIdr(order.grandTotal) %></dd>
-          <dt><%= t('shop.payment') %></dt><dd><%= t(order.paymentStatus ? 'shop.paymentStatus.' + order.paymentStatus : 'shop.history.noPayment') %></dd>
-          <% if (order.shipmentStatus || order.status === 'PREPARING_ORDER') { %>
-            <dt><%= t('shop.shipment') %></dt><dd><%= t('shop.shipmentStatus.' + (order.shipmentStatus ?? 'READY')) %></dd>
-          <% } %>
-        </dl>
-        <a href="<%= paths.orders %>/<%= order.orderNumber %>" aria-label="<%= t('shop.history.view') %> <%= order.orderNumber %>"><%= t('shop.history.view') %></a>
-      </li>
+  <% if (!orders.length) { %>
+    <% if (filter === 'all' && page === 1) { %>
+      <section class="account-orders-empty" aria-labelledby="no-orders">
+        <h2 id="no-orders"><%= t('account.orders.noOrders') %></h2>
+        <p><%= t('account.orders.emptyDescription') %></p>
+        <a class="btn btn-primary" href="<%= paths.shopping %>"><%= t('home.exploreCollections') %></a>
+      </section>
+    <% } else { %>
+      <p class="account-orders-empty"><%= t('shop.history.noResults') %></p>
     <% } %>
-  </ul>
+  <% } else { %>
+    <ul class="shop-orders">
+      <% for (const order of orders) { %>
+        <li data-history-order>
+          <header class="shop-order-header" data-order-state="<%= order.status %>">
+            <h2><%= order.orderNumber %></h2>
+            <p class="account-hub-meta"><time datetime="<%= order.createdAt.toISOString() %>"><%= localTime(order.createdAt) %></time></p>
+            <p data-order-status><%= t('shop.history.status.' + order.status) %></p>
+          </header>
+          <dl class="shop-order-facts">
+            <div><dt><%= t('shop.history.items') %></dt><dd data-item-count><%= formatCount(order.itemCount) %></dd></div>
+            <div><dt><%= t('shop.checkoutTotal') %></dt><dd><%= formatIdr(order.grandTotal) %></dd></div>
+            <div><dt><%= t('shop.payment') %></dt><dd><%= t(order.paymentStatus ? 'shop.paymentStatus.' + order.paymentStatus : 'shop.history.noPayment') %></dd></div>
+            <% if (order.shipmentStatus || order.status === 'PREPARING_ORDER') { %>
+              <div><dt><%= t('shop.shipment') %></dt><dd><%= t('shop.shipmentStatus.' + (order.shipmentStatus ?? 'READY')) %></dd></div>
+            <% } %>
+          </dl>
+          <a class="account-hub-link" href="<%= paths.orders %>/<%= order.orderNumber %>" aria-label="<%= t('shop.history.view') %> <%= order.orderNumber %>"><%= t('shop.history.view') %> <span aria-hidden="true">&rarr;</span></a>
+        </li>
+      <% } %>
+    </ul>
+  <% } %>
   <% if (page > 1 || hasNext) { %>
-    <nav class="account-actions" aria-label="<%= t('shop.history.pages') %>">
-      <% if (page > 1) { %><a rel="prev" href="<%= paths.orders + historySuffix(filter, page - 1) %>"><%= t('shop.history.previous') %></a><% } %>
+    <nav class="account-order-pages" aria-label="<%= t('shop.history.pages') %>">
+      <% if (page > 1) { %><a class="account-hub-link" rel="prev" href="<%= paths.orders + historySuffix(filter, page - 1) %>"><%= t('shop.history.previous') %></a><% } %>
       <span><%= t('shop.history.page') %> <%= page %></span>
-      <% if (hasNext) { %><a rel="next" href="<%= paths.orders + historySuffix(filter, page + 1) %>"><%= t('shop.history.next') %></a><% } %>
+      <% if (hasNext) { %><a class="account-hub-link" rel="next" href="<%= paths.orders + historySuffix(filter, page + 1) %>"><%= t('shop.history.next') %></a><% } %>
     </nav>
   <% } %>
-  <div class="account-actions"><a href="<%= paths.account %>"><%= t('nav.account') %></a><a href="<%= paths.shopping %>"><%= t('shop.continueShopping') %></a></div>
 </main>
