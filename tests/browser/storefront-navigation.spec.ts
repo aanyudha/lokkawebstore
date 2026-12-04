@@ -109,34 +109,66 @@ test('storefront categories and authenticated customer identity stay consistent 
     const drawer = mobile.locator('#mobile-drawer');
     const menu = top.getByRole('button', { name: 'Menu' });
     const logo = top.getByRole('link', { name: 'LOKKA' });
-    const cart = top.getByRole('link', { name: /^(Cart|Keranjang) \(/ });
+    const accountLabel =
+      locale === 'en'
+        ? name
+          ? 'Account'
+          : 'Sign in'
+        : name
+          ? 'Akun'
+          : 'Masuk';
+    const accountHref =
+      locale === 'en'
+        ? name
+          ? '/account'
+          : '/account/login'
+        : name
+          ? '/id/akun'
+          : '/id/akun/masuk';
+    const quickAccount = top.getByRole('link', {
+      name: accountLabel,
+      exact: true,
+    });
+    const cart = top.getByRole('link', {
+      name: locale === 'en' ? 'Cart 0' : 'Keranjang 0',
+      exact: true,
+    });
     await expect(logo).toBeInViewport({ ratio: 1 });
+    await expect(quickAccount).toBeInViewport({ ratio: 1 });
+    await expect(quickAccount).toHaveAttribute('href', accountHref);
     await expect(cart).toBeInViewport({ ratio: 1 });
     await expect(menu).toBeInViewport({ ratio: 1 });
     await expect(cart).toHaveAttribute(
       'href',
       locale === 'en' ? '/cart' : '/id/keranjang',
     );
-    await expect(cart.locator('[data-cart-count]')).toHaveText('0');
-    await expect(top.getByRole('link')).toHaveCount(2);
-    await expect(
-      top.locator('.header-account, .lang-switcher').first(),
-    ).toBeHidden();
+    const count = cart.locator('[data-cart-count]');
+    await expect(count).toBeInViewport({ ratio: 1 });
+    await expect(count).toHaveText('0');
+    await expect(cart.locator('svg')).toBeInViewport({ ratio: 1 });
+    await expect(top.getByRole('link')).toHaveCount(3);
+    await expect(top.locator('.header-account')).toBeHidden();
     await expect(top.locator('.lang-switcher')).toBeHidden();
     const image = logo.getByRole('img');
     const aspectRatio = await image.evaluate(
       (node: HTMLImageElement) => node.naturalWidth / node.naturalHeight,
     );
     const logoBox = (await image.boundingBox())!;
+    const accountBox = (await quickAccount.boundingBox())!;
     const cartBox = (await cart.boundingBox())!;
     const menuBox = (await menu.boundingBox())!;
     expect(logoBox.width / logoBox.height).toBeCloseTo(aspectRatio);
     expect(logoBox.height).toBeGreaterThanOrEqual(26);
-    expect(logoBox.x + logoBox.width).toBeLessThanOrEqual(cartBox.x);
+    expect(logoBox.x + logoBox.width).toBeLessThanOrEqual(accountBox.x);
+    expect(accountBox.x + accountBox.width).toBeLessThanOrEqual(cartBox.x);
     expect(cartBox.x + cartBox.width).toBeLessThanOrEqual(menuBox.x);
     expect(menuBox.width).toBeGreaterThanOrEqual(36);
     expect(menuBox.height).toBeGreaterThanOrEqual(36);
     expect(cartBox.y + cartBox.height / 2).toBeCloseTo(
+      menuBox.y + menuBox.height / 2,
+      0,
+    );
+    expect(accountBox.y + accountBox.height / 2).toBeCloseTo(
       menuBox.y + menuBox.height / 2,
       0,
     );
@@ -150,10 +182,19 @@ test('storefront categories and authenticated customer identity stay consistent 
     await expect(menu).toHaveAttribute('aria-controls', 'mobile-drawer');
     await expect(menu).toHaveAttribute('aria-expanded', 'false');
     const width = mobile.viewportSize()!.width;
-    if (!name && locale === 'en') {
-      await mobile.screenshot({ path: info.outputPath(`header-${width}.png`) });
+    if (locale === 'en') {
+      const audience = name ? 'signed-in' : 'signed-out';
+      await mobile.screenshot({
+        path: info.outputPath(`header-${width}-${audience}.png`),
+      });
     }
-    await menu.focus();
+    await logo.focus();
+    await mobile.keyboard.press('Tab');
+    await expect(quickAccount).toBeFocused();
+    await mobile.keyboard.press('Tab');
+    await expect(cart).toBeFocused();
+    await mobile.keyboard.press('Tab');
+    await expect(menu).toBeFocused();
     await menu.press('Enter');
     await expect(menu).toHaveAttribute('aria-expanded', 'true');
     await expect(drawer).toBeVisible();
@@ -161,15 +202,7 @@ test('storefront categories and authenticated customer identity stay consistent 
       name: name ?? (locale === 'en' ? 'Sign in' : 'Masuk'),
       exact: true,
     });
-    const accountPath = locale === 'en' ? '/account' : '/id/akun';
-    await expect(drawerAccount).toHaveAttribute(
-      'href',
-      name
-        ? accountPath
-        : locale === 'en'
-          ? '/account/login'
-          : '/id/akun/masuk',
-    );
+    await expect(drawerAccount).toHaveAttribute('href', accountHref);
     await expect(drawerAccount).toBeInViewport({ ratio: 1 });
     expect(
       await drawerAccount.evaluate(
@@ -208,13 +241,16 @@ test('storefront categories and authenticated customer identity stay consistent 
     await expect(categories).toHaveText(['First category', 'Ready to Wear']);
     await expect(account).toHaveText('Sign in');
     await expect(account).toHaveAttribute('href', '/account/login');
+    await expect(
+      page.getByRole('link', { name: 'Cart (0)', exact: true }),
+    ).toBeVisible();
     for (const viewport of mobileSizes) {
       await mobile.setViewportSize(viewport);
       await go('/', mobile);
       await checkMobileHeader('en');
+      await go('/id', mobile);
+      await checkMobileHeader('id');
     }
-    await go('/id', mobile);
-    await checkMobileHeader('id');
     await page.screenshot({
       path: 'test-results/navigation-en-logged-out.png',
       fullPage: false,

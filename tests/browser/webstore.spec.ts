@@ -150,6 +150,10 @@ test('cart, delivery selection and review create an immutable unpaid order in EN
       fullPage: true,
     });
     await page.setViewportSize({ width: 390, height: 844 });
+    const mobileCart = page.getByRole('link', { name: 'Cart 1', exact: true });
+    await expect(mobileCart).toHaveAttribute('href', '/cart');
+    await expect(mobileCart.locator('[data-cart-count]')).toBeVisible();
+    await expect(mobileCart.locator('[data-cart-count]')).toHaveText('1');
     await page.screenshot({
       path: 'test-results/e1-cart-mobile.png',
       fullPage: true,

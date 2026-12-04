@@ -67,6 +67,11 @@
   gap: var(--space-md);
 }
 
+.mobile-header-account,
+.header-cart-icon {
+  display: none;
+}
+
 /* ── Language switcher ── */
 
 .lang-switcher {
@@ -215,11 +220,39 @@
     gap: var(--space-sm);
   }
 
+  .mobile-header-account,
   .header-actions > .header-cart {
-    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    min-height: 36px;
+    font-size: 0.8125rem;
+    font-weight: 500;
     white-space: nowrap;
   }
 
+  .mobile-header-account {
+    padding-inline: var(--space-xs);
+  }
+
+  .header-actions > .header-cart {
+    gap: var(--space-xs);
+    flex-shrink: 0;
+    padding-inline: var(--space-xs);
+  }
+
+  .header-cart-icon {
+    display: block;
+  }
+
+  .header-cart-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .header-cart-punctuation,
   .header-actions > :is(.header-account, .lang-switcher) {
     display: none;
   }

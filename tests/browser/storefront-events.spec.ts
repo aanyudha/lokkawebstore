@@ -355,6 +355,13 @@ test('Back Office creates and previews a bilingual announcement, then storefront
           }));
         const withMotion = await geometry();
         expect(
+          await strip(page).evaluate(
+            (node) =>
+              node.getBoundingClientRect().top >=
+              node.previousElementSibling!.getBoundingClientRect().bottom,
+          ),
+        ).toBe(true);
+        expect(
           await dot.evaluate((node) => {
             const style = getComputedStyle(node, '::after');
             return [style.animationName, style.animationDuration];
