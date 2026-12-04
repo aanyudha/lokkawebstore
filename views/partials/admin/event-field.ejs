@@ -1,0 +1,12 @@
+<% const attrs = include('event-field-attributes.ejs', {control, name}); %>
+<div class="event-field">
+  <% if (type === 'checkbox') { %>
+    <label class="check-label" for="<%= control.id %>"><input <%- attrs %> type="checkbox" <%= value === true || value === 'on' ? 'checked' : '' %> /> <%= label %></label>
+  <% } else { %>
+    <label for="<%= control.id %>"><%= label %></label>
+    <% if (type === 'select') { %><select <%- attrs %>><% for (const [key, option] of Object.entries(options)) { %><option value="<%= key %>" <%= value === key ? 'selected' : '' %>><%= option %></option><% } %></select>
+    <% } else if (type === 'textarea') { %><textarea <%- attrs %> maxlength="<%= max %>"><%= value %></textarea>
+    <% } else { %><input <%- attrs %> type="<%= type %>" <% if (type !== 'file') { %>value="<%= value %>"<% } %> <% if (accept) { %>accept="<%= accept %>"<% } %> <% if (max) { %>maxlength="<%= max %>"<% } %> <%= required ? 'required' : '' %> <% if (type === 'number') { %>min="<%= name === 'popupDelaySeconds' ? 3 : -10000 %>" max="<%= name === 'popupDelaySeconds' ? 30 : 10000 %>"<% } %> /><% } %>
+  <% } %>
+  <% if (control.message) { %><small class="field-error-message" id="<%= control.id %>-error"><%= control.message %></small><% } %>
+</div>

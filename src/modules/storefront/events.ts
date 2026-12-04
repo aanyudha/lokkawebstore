@@ -52,36 +52,37 @@ function validPublication(
     | 'presentationVersion'
   >,
 ) {
-  if (
-    ![
-      row.titleEn,
-      row.titleId,
-      row.announcementEn,
-      row.announcementId,
-      row.descriptionEn,
-      row.descriptionId,
-    ].every(Boolean)
-  )
+  for (const [field, label] of [
+    ['titleEn', 'English title'],
+    ['titleId', 'Indonesian title'],
+    ['announcementEn', 'English announcement'],
+    ['announcementId', 'Indonesian announcement'],
+    ['descriptionEn', 'English description'],
+    ['descriptionId', 'Indonesian description'],
+  ] as const) {
+    if (!row[field])
+      throw new FormError(field, `Enter the ${label} before publishing.`);
+  }
+  if (!row.popupEnabled) return;
+  for (const [field, label] of [
+    ['popupHeadlineEn', 'English'],
+    ['popupHeadlineId', 'Indonesian'],
+  ] as const) {
+    if (!row[field])
+      throw new FormError(
+        field,
+        `Enter the ${label} campaign headline before publishing.`,
+      );
+  }
+  if (row.popupMediaType === 'image' && !row.popupImage)
     throw new FormError(
-      'titleEn',
-      'Enter titles, announcements and descriptions in both languages before publishing.',
+      'popup-image',
+      'Upload the selected campaign image before publishing.',
     );
-  if (
-    row.popupEnabled &&
-    ![row.popupHeadlineEn, row.popupHeadlineId].every(Boolean)
-  )
+  if (row.popupMediaType === 'video' && !row.popupVideoKey)
     throw new FormError(
-      'popupHeadlineEn',
-      'Enter both popup headlines before publishing.',
-    );
-  if (
-    row.popupEnabled &&
-    ((row.popupMediaType === 'image' && !row.popupImage) ||
-      (row.popupMediaType === 'video' && !row.popupVideoKey))
-  )
-    throw new FormError(
-      'media',
-      'Upload the selected campaign media before publishing.',
+      'popup-video',
+      'Upload the selected campaign video before publishing.',
     );
 }
 const stripFields = {

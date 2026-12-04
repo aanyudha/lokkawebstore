@@ -34,6 +34,143 @@ async function delay(page: Page) {
 const dialog = (page: Page) => page.locator('[data-event-campaign]');
 const strip = (page: Page) => page.locator('.event-announcement');
 
+test('event editor points staff to the invalid field on save and publish', async ({
+  page,
+}, info) => {
+  test.setTimeout(120000);
+  const f = await eventFixture();
+  try {
+    await f.app.listen({ host: '127.0.0.1', port: 3076 });
+    await page.goto(eventBase + '/admin/login');
+    await page.getByLabel('Email', { exact: true }).fill(f.admin.email);
+    await page.getByLabel('Password', { exact: true }).fill(eventPassword);
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+
+    async function reject(
+      button: string,
+      path: string,
+      id: string,
+      message: string,
+    ) {
+      const response = page.waitForResponse(
+        (r) =>
+          new URL(r.url()).pathname === path && r.request().method() === 'POST',
+      );
+      await page.getByRole('button', { name: button, exact: true }).click();
+      expect((await response).status()).toBe(422);
+      await expect(page).toHaveURL(eventBase + path);
+      const control = page.locator('#' + id);
+      const summary = page.getByRole('alert');
+      await expect(summary).toContainText('Periksa formulir.');
+      await expect(summary).toContainText(message);
+      await expect(summary.getByRole('link')).toHaveAttribute('href', '#' + id);
+      await expect(page.locator('[aria-invalid="true"]')).toHaveCount(1);
+      await expect(control).toHaveAttribute('aria-invalid', 'true');
+      await expect(control).toHaveAttribute('aria-describedby', id + '-error');
+      await expect(page.locator('#' + id + '-error')).toHaveText(message);
+      await expect(control).toBeFocused();
+      await expect(control).toBeInViewport();
+    }
+
+    for (const [name, label] of [
+      ['titleEn', 'English title'],
+      ['titleId', 'Indonesian title'],
+      ['announcementEn', 'English announcement'],
+      ['announcementId', 'Indonesian announcement'],
+      ['descriptionEn', 'English description'],
+      ['descriptionId', 'Indonesian description'],
+      ['popupHeadlineEn', 'English campaign headline'],
+      ['popupHeadlineId', 'Indonesian campaign headline'],
+    ]) {
+      const event = await f.events.save(
+        { ...campaign, slug: 'missing-' + name!.toLowerCase(), [name!]: '' },
+        f.admin.id,
+      );
+      const path = admin + '/' + event.id;
+      await go(page, path + '/edit');
+      await expect(page.locator('[aria-invalid]')).toHaveCount(0);
+      await reject(
+        'Publish',
+        path + '/publish',
+        'event-' + name,
+        'Enter the ' + label + ' before publishing.',
+      );
+    }
+
+    for (const media of ['image', 'video']) {
+      const event = await f.events.save(
+        { ...campaign, slug: 'missing-' + media, popupMediaType: media },
+        f.admin.id,
+      );
+      const path = admin + '/' + event.id;
+      await go(page, path + '/edit');
+      const venue = page.locator('[name="venueDetail"]');
+      await venue.fill('Pending venue edit');
+      const frequency = page.locator('[name="popupFrequency"]');
+      await frequency.selectOption('session');
+      const uploadId = 'popup-' + media + '-upload';
+      await reject(
+        'Publish',
+        path + '/publish',
+        uploadId,
+        'Upload the selected campaign ' + media + ' before publishing.',
+      );
+      await expect(
+        page.locator('.field-error-card').locator('#' + uploadId),
+      ).toBeVisible();
+      await expect(page.locator('[name="popupMediaType"]')).toHaveValue(media);
+      await expect(page.locator('[name="popupEnabled"]')).toBeChecked();
+      await expect(venue).toHaveValue('Pending venue edit');
+      await expect(frequency).toHaveValue('session');
+      expect(await f.events.get(event.id)).toMatchObject({
+        status: 'draft',
+        venueDetail: campaign.venueDetail,
+        popupFrequency: 'day',
+      });
+      await page.getByRole('alert').getByRole('link').click();
+      await expect(page.locator('#' + uploadId)).toBeFocused();
+      await page.screenshot({
+        path: info.outputPath('invalid-campaign-' + media + '.png'),
+      });
+    }
+
+    const event = await f.events.save(
+      { ...campaign, slug: 'invalid-save' },
+      f.admin.id,
+    );
+    const path = admin + '/' + event.id;
+    await go(page, path + '/edit');
+    const endsAt = page.locator('[name="endsAt"]');
+    await endsAt.fill('2026-12-11T10:00');
+    await reject(
+      'Save changes',
+      path,
+      'event-endsAt',
+      'The event end must be on or after the start.',
+    );
+    await expect(endsAt).toHaveValue('2026-12-11T10:00');
+    await endsAt.fill(campaign.endsAt);
+    const maps = page.locator('[name="mapsUrl"]');
+    await maps.fill('http://maps.example.test');
+    await reject(
+      'Save changes',
+      path,
+      'event-mapsUrl',
+      'Enter an HTTPS directions link without embedded credentials.',
+    );
+    await expect(maps).toHaveValue('http://maps.example.test');
+    await maps.fill(campaign.mapsUrl);
+    await maps.press('Enter');
+    await expect(page).toHaveURL(eventBase + path + '/edit');
+    await expect(page.getByRole('alert')).toHaveCount(0);
+    await expect(maps).not.toBeFocused();
+  } finally {
+    await f.close();
+  }
+});
+
 test('Back Office creates and previews a bilingual announcement, then storefront renders the strip and detail at three sizes', async ({
   page,
 }, info) => {

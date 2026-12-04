@@ -1,5 +1,6 @@
 <% if (error) { %>
 <div class="form-error" id="form-error" role="alert">
 <strong>Periksa formulir.</strong> <%= error.message %>
+<% if (typeof formErrorTarget !== 'undefined' && formErrorTarget) { %><div><a href="#<%= formErrorTarget.id %>" data-event-error-link>Go to <%= formErrorTarget.label %> &rarr;</a></div><% } %>
 </div>
 <% } %>

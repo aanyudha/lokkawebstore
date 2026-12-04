@@ -224,6 +224,39 @@ test('Bilingual event publication and archiving use authenticated, origin- and C
   );
 });
 
+test('publication uses first missing saved field and unknown field errors stay in the summary', async () => {
+  const fallback = await post(admin, {
+    ...eventForm,
+    csrf,
+    'unmapped-field': '\0',
+  });
+  expect(fallback.statusCode).toBe(422);
+  expect(fallback.body).toContain('Remove invalid characters.');
+  expect(fallback.body).not.toContain('data-event-error-link');
+  expect(fallback.body).not.toContain('aria-invalid="true"');
+
+  const draft = await f.events.save(
+    {
+      ...eventForm,
+      slug: 'first-missing-saved',
+      titleId: '',
+      announcementEn: '',
+      descriptionEn: '',
+    },
+    f.admin.id,
+  );
+  const failed = await post(admin + '/' + draft.id + '/publish', {
+    ...eventForm,
+    csrf,
+  });
+  expect(failed.statusCode).toBe(422);
+  expect(failed.body).toContain(
+    'Enter the Indonesian title before publishing.',
+  );
+  expect(failed.body).toContain('href="#event-titleId"');
+  expect((await f.events.get(draft.id)).titleId).toBe('');
+});
+
 test('WIB display boundaries, deterministic priority and version updates use the database clock input', async () => {
   let now = new Date('2026-12-05T02:59:59Z');
   const service = createStorefrontEvents(f.db, f.media, () => new Date(now));

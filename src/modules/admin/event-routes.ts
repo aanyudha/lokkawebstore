@@ -45,6 +45,7 @@ export function registerEventAdmin(
     id?: string,
     error?: FormError,
     submitted?: Form,
+    mediaSlot?: MediaSlot,
   ) {
     const event = id ? await events.get(id) : null;
     const source = request.query as { lang?: string };
@@ -68,6 +69,7 @@ export function registerEventAdmin(
             }
           : {}),
       error,
+      errorField: error?.field === 'media' ? mediaSlot : error?.field,
       mediaSlots,
       mediaUrl,
       imageMaxUploadMb: EVENT_IMAGE_MAX_UPLOAD_MB,
@@ -140,7 +142,13 @@ export function registerEventAdmin(
           return reply.redirect(eventAdminPath + '/' + id + '/edit', 303);
         } catch (error) {
           if (!(error instanceof FormError)) throw error;
-          return form(request, reply.code(422), id, error);
+          // Publish still checks the saved event. Redisplay pending edits on failure.
+          const input = (request.body ?? {}) as Form;
+          const submitted =
+            status === 'published' && Object.hasOwn(input, 'titleEn')
+              ? input
+              : undefined;
+          return form(request, reply.code(422), id, error, submitted);
         }
       },
     );
@@ -228,7 +236,7 @@ export function registerEventAdmin(
         return reply.redirect(eventAdminPath + '/' + id + '/edit', 303);
       } catch (error) {
         if (error instanceof FormError)
-          return form(request, reply.code(422), id, error);
+          return form(request, reply.code(422), id, error, undefined, slot);
         if (
           error instanceof Error &&
           String((error as { code?: string }).code).startsWith('FST_')
@@ -241,6 +249,8 @@ export function registerEventAdmin(
               'media',
               `Upload one valid ${isVideo ? 'MP4 up to ' + EVENT_VIDEO_MAX_UPLOAD_MB : 'image up to ' + EVENT_IMAGE_MAX_UPLOAD_MB} MB.`,
             ),
+            undefined,
+            slot,
           );
         throw error;
       }

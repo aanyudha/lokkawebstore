@@ -3,6 +3,36 @@ import './styles/investor-report.css';
 import './styles/event-campaign.css';
 
 document.documentElement.dataset.assets = 'ready';
+const eventEditor = document.querySelector<HTMLFormElement>(
+  '#event-editor-fields',
+);
+if (eventEditor) {
+  document
+    .querySelector('[data-event-publish]')
+    ?.addEventListener('formdata', (event) => {
+      const { formData } = event as FormDataEvent;
+      const edits = new FormData(eventEditor);
+      edits.delete('csrf');
+      for (const [name, value] of edits) formData.append(name, value);
+    });
+  const invalid = document.querySelector<HTMLElement>(
+    '.event-editor [data-event-error-target]',
+  );
+  if (invalid) {
+    const reveal = () => {
+      invalid.closest('details')?.setAttribute('open', '');
+      invalid.focus({ preventScroll: true });
+      invalid.scrollIntoView({ behavior: 'instant', block: 'center' });
+    };
+    document
+      .querySelector('[data-event-error-link]')
+      ?.addEventListener('click', (event) => {
+        event.preventDefault();
+        reveal();
+      });
+    reveal();
+  }
+}
 const sidebar = document.querySelector<HTMLElement>('#admin-sidebar');
 const trigger = document.querySelector<HTMLButtonElement>(
   '[data-drawer-trigger]',
