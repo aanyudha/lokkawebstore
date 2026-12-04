@@ -1,13 +1,19 @@
 import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, unlink, writeFile } from 'node:fs/promises';
+import { mkdir, stat, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { LocalCatalogImageStorage } from '../catalog/storage.js';
 import { FormError } from '../catalog/validation.js';
 import type { StorefrontEventImage } from '../../db/schema/index.js';
 
-export const eventUploadLimit = 10 * 1024 * 1024;
+export const EVENT_IMAGE_MAX_UPLOAD_MB = 10;
+export const EVENT_VIDEO_MAX_UPLOAD_MB = 50;
+export const EVENT_VIDEO_MAX_DURATION_SECONDS = 60;
+const bytesPerMb = 1024 * 1024;
+export const EVENT_IMAGE_MAX_UPLOAD = EVENT_IMAGE_MAX_UPLOAD_MB * bytesPerMb;
+export const EVENT_VIDEO_MAX_UPLOAD = EVENT_VIDEO_MAX_UPLOAD_MB * bytesPerMb;
+const maxDimension = 3840;
 const run = promisify(execFile);
 export type EventAsset = { image: StorefrontEventImage } | { video: string };
 
@@ -24,8 +30,11 @@ export function createEventMedia(root: string, cleanupWarning: () => void) {
   return {
     root: storage.root,
     async saveImage(input: Buffer): Promise<EventAsset> {
-      if (input.length > eventUploadLimit)
-        throw new FormError('media', 'Use an image no larger than 10 MB.');
+      if (input.length > EVENT_IMAGE_MAX_UPLOAD)
+        throw new FormError(
+          'media',
+          `Use an image no larger than ${EVENT_IMAGE_MAX_UPLOAD_MB} MB.`,
+        );
       const image = await storage.save(input);
       return {
         image: {
@@ -40,12 +49,12 @@ export function createEventMedia(root: string, cleanupWarning: () => void) {
     async saveVideo(input: Buffer): Promise<EventAsset> {
       if (
         input.length < 16 ||
-        input.length > eventUploadLimit ||
+        input.length > EVENT_VIDEO_MAX_UPLOAD ||
         input.toString('ascii', 4, 8) !== 'ftyp'
       )
         throw new FormError(
           'media',
-          'Choose an MP4 video no larger than 10 MB.',
+          `Choose an MP4 video no larger than ${EVENT_VIDEO_MAX_UPLOAD_MB} MB.`,
         );
       if (encoding)
         throw new FormError(
@@ -76,7 +85,7 @@ export function createEventMedia(root: string, cleanupWarning: () => void) {
             '-select_streams',
             'v:0',
             '-show_entries',
-            'stream=width,height:format=duration',
+            'stream=width,height,duration:format=duration',
             '-of',
             'json',
             source,
@@ -84,7 +93,7 @@ export function createEventMedia(root: string, cleanupWarning: () => void) {
           limits,
         );
         const info = JSON.parse(stdout) as {
-          streams?: { width: number; height: number }[];
+          streams?: { width: number; height: number; duration?: string }[];
           format?: { duration: string };
         };
         const frame = info.streams?.[0];
@@ -93,9 +102,12 @@ export function createEventMedia(root: string, cleanupWarning: () => void) {
           !frame ||
           frame.width < 2 ||
           frame.height < 2 ||
-          frame.width > 3840 ||
-          frame.height > 3840 ||
-          !(duration > 0 && duration <= 20)
+          !Number.isInteger(frame.width) ||
+          !Number.isInteger(frame.height) ||
+          frame.width > maxDimension ||
+          frame.height > maxDimension ||
+          !(duration > 0 && duration <= EVENT_VIDEO_MAX_DURATION_SECONDS) ||
+          Number(frame.duration) > EVENT_VIDEO_MAX_DURATION_SECONDS
         )
           throw new Error('Unsupported video dimensions or duration.');
         await run(
@@ -114,7 +126,7 @@ export function createEventMedia(root: string, cleanupWarning: () => void) {
             '-i',
             source,
             '-t',
-            '20',
+            String(EVENT_VIDEO_MAX_DURATION_SECONDS),
             '-map',
             '0:v:0',
             '-an',
@@ -146,9 +158,9 @@ export function createEventMedia(root: string, cleanupWarning: () => void) {
             '+faststart',
             output,
           ],
-          limits,
+          { ...limits, timeout: 180_000 },
         );
-        if (!(await readFile(output)).length) throw new Error('Empty output.');
+        if (!(await stat(output)).size) throw new Error('Empty output.');
         return { video: key };
       } catch (error) {
         await removeFile(output);
@@ -157,13 +169,21 @@ export function createEventMedia(root: string, cleanupWarning: () => void) {
             'media',
             'Video processing requires FFmpeg and FFprobe.',
           );
+        if ((error as { killed?: boolean }).killed)
+          throw new FormError(
+            'media',
+            'Video processing timed out. Try a smaller or lower-resolution MP4.',
+          );
         throw new FormError(
           'media',
-          'Choose a readable MP4 up to 20 seconds and 3840 pixels per side.',
+          `Choose a readable MP4 up to ${EVENT_VIDEO_MAX_DURATION_SECONDS} seconds and ${maxDimension} pixels per side.`,
         );
       } finally {
-        await removeFile(source);
-        encoding = false;
+        try {
+          await removeFile(source);
+        } finally {
+          encoding = false;
+        }
       }
     },
     async remove(asset: EventAsset) {

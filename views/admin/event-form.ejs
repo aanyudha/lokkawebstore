@@ -37,7 +37,7 @@
   <% if (event) { %>
     <section class="admin-section" aria-labelledby="event-media-heading">
       <h2 id="event-media-heading">Media uploads</h2>
-      <p>Images accept JPG, PNG or WebP. Video accepts MP4 up to 20 seconds. Each file may be up to 10 MB.</p>
+      <p>Images accept JPG, PNG or WebP up to <%= imageMaxUploadMb %> MB. Campaign video accepts MP4 up to <%= videoMaxDurationSeconds %> seconds and <%= videoMaxUploadMb %> MB.</p>
       <div class="commercial-grid">
       <% for (const [slot, label, exists] of [['event-image','Event image',event.image], ['popup-image','Campaign image',event.popupImage], ['popup-video','Campaign video',event.popupVideoKey]]) { %>
         <div class="admin-card">

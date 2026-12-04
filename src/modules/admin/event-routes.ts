@@ -13,7 +13,13 @@ import {
   mediaSlots,
   type MediaSlot,
 } from '../storefront/event-input.js';
-import { eventUploadLimit } from '../storefront/event-media.js';
+import {
+  EVENT_IMAGE_MAX_UPLOAD,
+  EVENT_IMAGE_MAX_UPLOAD_MB,
+  EVENT_VIDEO_MAX_DURATION_SECONDS,
+  EVENT_VIDEO_MAX_UPLOAD,
+  EVENT_VIDEO_MAX_UPLOAD_MB,
+} from '../storefront/event-media.js';
 import { sendEventAsset } from '../storefront/event-public.js';
 import { eventDate, popupCopy } from '../storefront/event-presentation.js';
 import { renderAdminError } from './presentation.js';
@@ -64,6 +70,9 @@ export function registerEventAdmin(
       error,
       mediaSlots,
       mediaUrl,
+      imageMaxUploadMb: EVENT_IMAGE_MAX_UPLOAD_MB,
+      videoMaxUploadMb: EVENT_VIDEO_MAX_UPLOAD_MB,
+      videoMaxDurationSeconds: EVENT_VIDEO_MAX_DURATION_SECONDS,
       preview: event && {
         ...popupCopy(event, locale),
         date: eventDate(locale, event.startsAt, event.endsAt, true),
@@ -169,12 +178,13 @@ export function registerEventAdmin(
   app.post<{ Params: EventSlot }>(
     path + '/:id/media/:slot',
     {
-      bodyLimit: eventUploadLimit + 64 * 1024,
+      bodyLimit: EVENT_VIDEO_MAX_UPLOAD + 64 * 1024,
       config: { rateLimit: { max: 12, timeWindow: '1 minute' } },
     },
     async (request, reply) => {
       const { id, slot } = request.params;
       if (!mediaSlots.includes(slot)) return reply.callNotFound();
+      const isVideo = slot === 'popup-video';
       const denied = () =>
         renderAdminError(
           reply,
@@ -189,7 +199,12 @@ export function registerEventAdmin(
         let verified = false;
         let upload: Buffer | undefined;
         for await (const part of request.parts({
-          limits: { files: 1, fields: 1, parts: 2, fileSize: eventUploadLimit },
+          limits: {
+            files: 1,
+            fields: 1,
+            parts: 2,
+            fileSize: isVideo ? EVENT_VIDEO_MAX_UPLOAD : EVENT_IMAGE_MAX_UPLOAD,
+          },
         })) {
           if (!verified) {
             if (
@@ -222,7 +237,10 @@ export function registerEventAdmin(
             request,
             reply.code(422),
             id,
-            new FormError('media', 'Upload one valid file up to 10 MB.'),
+            new FormError(
+              'media',
+              `Upload one valid ${isVideo ? 'MP4 up to ' + EVENT_VIDEO_MAX_UPLOAD_MB : 'image up to ' + EVENT_IMAGE_MAX_UPLOAD_MB} MB.`,
+            ),
           );
         throw error;
       }

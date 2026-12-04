@@ -1,7 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
 import { execFile } from 'node:child_process';
+import { mkdir, readFile, rm } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
 import { promisify } from 'node:util';
 import sharp from 'sharp';
+import { EVENT_VIDEO_MAX_DURATION_SECONDS } from '../../src/modules/storefront/event-media.js';
 import {
   eventBase,
   eventFixture,
@@ -263,10 +266,10 @@ test('image campaign is lazy, optional, localized, accessible and capped by sess
   }
 });
 
-test('MP4 campaigns are normalized, served with ranges and do not autoplay for reduced motion', async ({
+test('Back Office uploads and previews a full-length MP4 campaign that plays and respects reduced motion', async ({
   page,
 }, info) => {
-  test.setTimeout(90000);
+  test.setTimeout(270000);
   const f = await eventFixture();
   try {
     await f.app.listen({ host: '127.0.0.1', port: 3076 });
@@ -284,7 +287,11 @@ test('MP4 campaigns are normalized, served with ranges and do not autoplay for r
         f.admin.id,
       ),
     ).rejects.toThrow('Choose an MP4');
-    const { stdout } = await promisify(execFile)(
+    const run = promisify(execFile);
+    const duration = EVENT_VIDEO_MAX_DURATION_SECONDS;
+    const inputPath = info.outputPath('source-campaign.mp4');
+    await mkdir(dirname(inputPath), { recursive: true });
+    await run(
       'ffmpeg',
       [
         '-v',
@@ -292,30 +299,137 @@ test('MP4 campaigns are normalized, served with ranges and do not autoplay for r
         '-f',
         'lavfi',
         '-i',
-        'color=c=tan:s=144x192:d=1',
+        `testsrc2=s=1920x1080:r=24:d=${duration}`,
+        '-f',
+        'lavfi',
+        '-i',
+        `sine=frequency=440:duration=${duration - 1}`,
         '-c:v',
         'libx264',
+        '-preset',
+        'ultrafast',
+        '-threads',
+        '2',
         '-pix_fmt',
         'yuv420p',
+        '-b:v',
+        '815k',
+        '-minrate',
+        '815k',
+        '-maxrate',
+        '815k',
+        '-bufsize',
+        '1630k',
+        '-x264-params',
+        'nal-hrd=cbr',
+        '-c:a',
+        'aac',
+        '-b:a',
+        '48k',
+        '-metadata',
+        'title=Fixture source title',
         '-movflags',
-        'frag_keyframe+empty_moov',
-        '-f',
-        'mp4',
-        'pipe:1',
+        '+faststart',
+        inputPath,
       ],
-      { encoding: 'buffer' },
+      { timeout: 90000 },
     );
-    await f.events.changeMedia(e.id, 'popup-video', stdout, f.admin.id);
+    const sourceProbe = await run('ffprobe', [
+      '-v',
+      'error',
+      '-show_entries',
+      'format=duration',
+      '-of',
+      'default=noprint_wrappers=1:nokey=1',
+      inputPath,
+    ]);
+    expect(Number(sourceProbe.stdout)).toBe(duration);
+    const input = await readFile(inputPath);
+    await rm(inputPath);
+    expect(input.length).toBeGreaterThan(5_800_000);
+    expect(input.length).toBeLessThan(6_900_000);
+    await page.goto(eventBase + '/admin/login');
+    await page.getByLabel('Email', { exact: true }).fill(f.admin.email);
+    await page.getByLabel('Password', { exact: true }).fill(eventPassword);
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await page.goto(eventBase + admin + '/' + e.id + '/edit');
+    await expect(
+      page.getByText(
+        `Campaign video accepts MP4 up to ${duration} seconds and 50 MB.`,
+        { exact: false },
+      ),
+    ).toBeVisible();
+    await page.getByLabel('Campaign video', { exact: true }).setInputFiles({
+      name: 'campaign.mp4',
+      mimeType: 'video/mp4',
+      buffer: input,
+    });
+    const uploadStarted = performance.now();
+    const uploaded = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'POST' &&
+        response.url().endsWith('/media/popup-video'),
+      { timeout: 190000 },
+    );
+    await page.getByRole('button', { name: 'Upload campaign video' }).click();
+    expect((await uploaded).status()).toBe(303);
+    const uploadedMs = Math.round(performance.now() - uploadStarted);
+    const preview = page.locator('.event-campaign-preview video');
+    await expect(preview).toBeVisible();
+    await expect
+      .poll(() => preview.evaluate((el: HTMLVideoElement) => el.duration))
+      .toBe(duration);
+    const record = await f.events.get(e.id);
+    const outputPath = join(f.media.root, record.popupVideoKey! + '.mp4');
+    const output = await readFile(outputPath);
+    const { stdout: metadata } = await run('ffprobe', [
+      '-v',
+      'error',
+      '-show_streams',
+      '-show_chapters',
+      '-show_format',
+      '-of',
+      'json',
+      outputPath,
+    ]);
+    const infoOutput = JSON.parse(metadata) as object;
+    expect(infoOutput).toMatchObject({
+      streams: [
+        {
+          codec_name: 'h264',
+          codec_type: 'video',
+          pix_fmt: 'yuv420p',
+          width: 960,
+          height: 540,
+          avg_frame_rate: '24/1',
+        },
+      ],
+      chapters: [],
+      format: { duration: duration.toFixed(6) },
+    });
+    expect(metadata).not.toContain('Fixture source title');
+    expect(output.indexOf('moov')).toBeGreaterThan(0);
+    expect(output.indexOf('moov')).toBeLessThan(output.indexOf('mdat'));
+    console.log(
+      `Event video ${input.length} input bytes; ${output.length} output bytes; ${duration}s; upload and encode ${uploadedMs} ms.`,
+    );
     await f.events.changeStatus(e.id, 'published', f.admin.id);
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.clock.install();
     await page.setViewportSize({ width: 1440, height: 900 });
+    const videoRequests: string[] = [];
+    page.on('request', (request) => {
+      if (request.url().endsWith('/video.mp4'))
+        videoRequests.push(request.url());
+    });
     await go(page, '/');
     const video = dialog(page).locator('video');
     await expect(video).not.toHaveAttribute('src');
+    expect(videoRequests).toHaveLength(0);
     await delay(page);
     await expect(dialog(page)).toBeVisible();
     await expect(video).toHaveAttribute('src', /video\.mp4$/);
+    await expect.poll(() => videoRequests.length).toBeGreaterThan(0);
     await expect
       .poll(() => video.evaluate((el: HTMLVideoElement) => el.readyState))
       .toBeGreaterThan(0);
@@ -344,6 +458,9 @@ test('MP4 campaigns are normalized, served with ranges and do not autoplay for r
     await delay(page);
     await expect(dialog(page)).toBeVisible();
     expect(await video.evaluate((el: HTMLVideoElement) => el.muted)).toBe(true);
+    await expect
+      .poll(() => video.evaluate((el: HTMLVideoElement) => el.currentTime))
+      .toBeGreaterThan(0);
     await f.events.changeStatus(e.id, 'archived', f.admin.id);
     expect((await page.request.get(eventBase + src)).status()).toBe(404);
   } finally {

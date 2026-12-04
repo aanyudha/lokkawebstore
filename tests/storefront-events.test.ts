@@ -5,6 +5,11 @@ import { storefrontEvents } from '../src/db/schema/index.js';
 import { createStorefrontEvents } from '../src/modules/storefront/events.js';
 import { eventInput } from '../src/modules/storefront/event-input.js';
 import {
+  EVENT_IMAGE_MAX_UPLOAD,
+  EVENT_VIDEO_MAX_UPLOAD,
+  EVENT_VIDEO_MAX_DURATION_SECONDS,
+} from '../src/modules/storefront/event-media.js';
+import {
   eventBase,
   eventFixture,
   eventForm,
@@ -113,10 +118,13 @@ test('Bilingual event publication and archiving use authenticated, origin- and C
       Buffer.from('\r\n--event-fixture--\r\n'),
     ]);
   }
-  const upload = (fields: Parameters<typeof multipart>[0]) =>
+  const upload = (
+    fields: Parameters<typeof multipart>[0],
+    slot = 'event-image',
+  ) =>
     f.app.inject({
       method: 'POST',
-      url: record + '/media/event-image',
+      url: record + '/media/' + slot,
       headers: {
         cookie,
         origin: eventBase,
@@ -124,6 +132,33 @@ test('Bilingual event publication and archiving use authenticated, origin- and C
       },
       payload: multipart(fields),
     });
+  const aboveImageLimit = Buffer.alloc(EVENT_IMAGE_MAX_UPLOAD + 1);
+  aboveImageLimit.write('ftyp', 4);
+  const imageTooLarge = await upload({
+    csrf,
+    mime: 'image/png',
+    asset: aboveImageLimit,
+  });
+  expect(imageTooLarge.statusCode).toBe(422);
+  expect(imageTooLarge.body).toContain('Upload one valid image up to 10 MB.');
+  const videoBelowLimit = await upload(
+    { csrf, mime: 'video/mp4', asset: aboveImageLimit },
+    'popup-video',
+  );
+  expect(videoBelowLimit.statusCode).toBe(422);
+  expect(videoBelowLimit.body).toContain(
+    `Choose a readable MP4 up to ${EVENT_VIDEO_MAX_DURATION_SECONDS} seconds`,
+  );
+  const videoTooLarge = await upload(
+    {
+      csrf,
+      mime: 'video/mp4',
+      asset: Buffer.alloc(EVENT_VIDEO_MAX_UPLOAD + 1),
+    },
+    'popup-video',
+  );
+  expect(videoTooLarge.statusCode).toBe(422);
+  expect(videoTooLarge.body).toContain('Upload one valid MP4 up to 50 MB.');
   expect((await upload({ mime: 'image/png', asset: image })).statusCode).toBe(
     403,
   );
