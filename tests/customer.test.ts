@@ -186,9 +186,11 @@ describe('customer identity and authentication', () => {
       purpose: 'REGISTER_VERIFY',
       subject: 'Verify your LOKKA email',
       text: expect.stringContaining('10 minutes'),
+      html: expect.stringContaining('Verify your email'),
     });
     expect(Object.keys(mail.last()).sort()).toEqual([
       'code',
+      'html',
       'locale',
       'purpose',
       'subject',

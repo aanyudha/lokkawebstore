@@ -21,6 +21,7 @@ type SmtpMessage = {
   to: { name: string; address: string };
   subject: string;
   text: string;
+  html: string;
   messageId: string;
 };
 
@@ -161,7 +162,7 @@ export class SmtpEmailProvider implements EmailProvider {
     return true;
   }
 
-  async send({ to, subject, text }: EmailMessage) {
+  async send({ to, subject, text, html }: EmailMessage) {
     const domain = domainToASCII(this.config.from.address.split('@')[1] ?? '');
     const messageId = `<${randomUUID()}@${domain || 'lokka.invalid'}>`;
     let result: SmtpResult;
@@ -171,6 +172,7 @@ export class SmtpEmailProvider implements EmailProvider {
         to: { name: '', address: to },
         subject,
         text,
+        html,
         messageId,
       });
     } catch (error) {

@@ -6,6 +6,7 @@ import {
   SmtpEmailProvider,
 } from '../src/modules/email/providers.js';
 import { EmailService } from '../src/modules/email/service.js';
+import { verificationEmail } from '../src/modules/email/templates/verification.js';
 import {
   FakeEmailProvider,
   productionSmtpFixture,
@@ -34,7 +35,7 @@ it('rejects console and incomplete SMTP settings at production startup', () => {
   );
 });
 
-it('passes single-recipient branded plain text to a mocked SMTP transport', async () => {
+it('passes both body formats to a single recipient through the mocked SMTP transport', async () => {
   const config = readEmailConfig(productionSmtpFixture, 'production');
   if (config.provider !== 'smtp') throw new Error('SMTP setup expected');
   const sendMail = vi.fn().mockResolvedValue({
@@ -61,7 +62,8 @@ it('passes single-recipient branded plain text to a mocked SMTP transport', asyn
     from: { name: 'LOKKA', address: 'lokka@example.test' },
     to: { name: '', address: 'customer@example.test' },
     subject: 'Kode verifikasi login LOKKA',
-    text: expect.stringContaining('Kode berlaku selama 10 menit.'),
+    text: expect.stringContaining('Kode ini berlaku selama 10 menit.'),
+    html: expect.stringContaining('Verifikasi login Anda'),
     messageId: expect.stringMatching(/^<[\da-f-]+@example\.test>$/),
   });
   expect(report).toHaveBeenLastCalledWith(
@@ -131,7 +133,99 @@ it.each([
   },
 );
 
-it('localizes login messages and suppresses transport exception details', async () => {
+it.each([
+  [
+    'en',
+    'LOGIN_VERIFY',
+    'Your LOKKA login verification code',
+    'Verify your sign-in',
+    'securely continue',
+    'If you did not attempt to sign in',
+  ],
+  [
+    'id',
+    'LOGIN_VERIFY',
+    'Kode verifikasi login LOKKA',
+    'Verifikasi login Anda',
+    'dengan aman',
+    'Jika Anda tidak mencoba masuk',
+  ],
+  [
+    'en',
+    'REGISTER_VERIFY',
+    'Verify your LOKKA email',
+    'Verify your email',
+    'finish creating',
+    'If you did not create a LOKKA account',
+  ],
+  [
+    'id',
+    'REGISTER_VERIFY',
+    'Verifikasi email LOKKA Anda',
+    'Verifikasi email Anda',
+    'menyelesaikan pembuatan akun',
+    'Jika Anda tidak membuat akun LOKKA',
+  ],
+] as const)(
+  'renders complete %s %s email bodies',
+  (locale, purpose, subject, heading, previewCopy, ignore) => {
+    const code = '012345';
+    const message = verificationEmail({
+      locale,
+      purpose,
+      code,
+      expiryMinutes: 10,
+    });
+    expect(message.subject).toBe(subject);
+    expect(message.preheader).toContain(previewCopy);
+    for (const preview of [message.subject, message.preheader]) {
+      expect(preview).not.toMatch(/012\s?345/);
+    }
+    expect(message.html).toContain(`<html lang="${locale}">`);
+    expect(message.html).toContain(`mso-hide:all">${message.preheader}</div>`);
+    expect(message.html).toMatch(new RegExp(`<h1[^>]*>${heading}</h1>`));
+    expect(message.html).toContain('padding-right:0.28em">012</span>345');
+    expect(message.html).not.toMatch(/<(?:script|form|img)\b/i);
+    expect(message.html).not.toContain(productionSmtpFixture.SMTP_PASSWORD);
+    expect(message.text).toContain('\n\n012 345\n\n');
+    const expiry =
+      locale === 'en'
+        ? 'This code expires in 10 minutes.'
+        : 'Kode ini berlaku selama 10 menit.';
+    const warning =
+      locale === 'en'
+        ? 'LOKKA will never ask you for this code by phone, chat, or social media.'
+        : 'LOKKA tidak akan pernah meminta kode ini melalui telepon, chat, atau media sosial.';
+    for (const body of [message.text, message.html]) {
+      for (const content of [
+        heading,
+        expiry,
+        warning,
+        ignore,
+        'https://lokka.id',
+      ]) {
+        expect(body).toContain(content);
+      }
+    }
+  },
+);
+
+it('escapes unexpected code content without injecting markup', () => {
+  const code = `<script>"x" & 'y'</script>`;
+  const { html, text } = verificationEmail({
+    locale: 'en',
+    purpose: 'LOGIN_VERIFY',
+    code,
+    expiryMinutes: 10,
+  });
+  expect(html).not.toMatch(/<script\b/i);
+  expect(html).toContain(
+    '&lt;script&gt;&quot;x&quot; &amp; &#39;y&#39;&lt;/script&gt;',
+  );
+  expect(text).toContain(`\n\n${code}\n\n`);
+});
+
+it('suppresses transport exception details', async () => {
   const mail = new FakeEmailProvider();
   const service = new EmailService(mail);
   const message = {
@@ -145,6 +239,7 @@ it('localizes login messages and suppresses transport exception details', async 
     ...message,
     subject: 'Your LOKKA login verification code',
     text: expect.stringContaining('This code expires in 10 minutes.'),
+    html: expect.stringContaining('Verify your sign-in'),
   });
   const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
   try {
