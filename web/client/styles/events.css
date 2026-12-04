@@ -6,9 +6,9 @@
 .event-announcement .event-announcement-inner {
   color: inherit;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto) auto;
   align-items: center;
-  gap: 1.5rem;
+  gap: clamp(0.85rem, 2vw, 1.5rem);
   max-width: 84rem;
   margin-inline: auto;
   padding: 0.6rem clamp(1rem, 3vw, 2.5rem);
@@ -16,8 +16,39 @@
   line-height: 1.35;
   text-decoration: none;
 }
+.event-announcement-primary {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: 0.65rem;
+  min-inline-size: 0;
+}
+.event-announcement-signal {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  color: var(--color-brand-light);
+  font-size: 0.625rem;
+  font-weight: 700;
+  letter-spacing: 0.13em;
+}
+.event-announcement-dot {
+  position: relative;
+  inline-size: 7px;
+  block-size: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.event-announcement-dot::after {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border: 1px solid currentColor;
+  border-radius: inherit;
+  opacity: 0;
+}
 .event-announcement-title {
-  font-weight: 650;
+  font-weight: 700;
   overflow-wrap: anywhere;
 }
 .event-announcement-meta {
@@ -26,6 +57,7 @@
   gap: 0 0.5rem;
   color: #62564b;
   overflow-wrap: anywhere;
+  max-inline-size: min(36vw, 34rem);
 }
 .event-announcement-meta span + span::before {
   content: '\00b7';
@@ -41,9 +73,64 @@
 }
 .event-announcement-cta {
   white-space: nowrap;
+  text-decoration-color: #8b7563;
+}
+.event-announcement-arrow {
+  display: inline-block;
+}
+.event-announcement:is(:hover, :focus-within) {
+  background: #eee8e0;
+}
+.event-announcement-inner:is(:hover, :focus-visible) .event-announcement-cta {
+  text-decoration-color: currentColor;
 }
 .event-announcement-inner:focus-visible {
   outline-offset: -3px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .event-announcement {
+    transition: background-color 180ms ease-out;
+  }
+  .event-announcement-inner > span {
+    animation: event-announcement-enter 360ms ease-out;
+  }
+  .event-announcement-dot::after {
+    animation: event-announcement-pulse 5s ease-out 600ms infinite;
+  }
+  .event-announcement-arrow {
+    animation: event-announcement-nudge 480ms ease-in-out 650ms;
+    transition: translate 180ms ease-out;
+  }
+  .event-announcement-inner:is(:hover, :focus-visible)
+    .event-announcement-arrow {
+    --event-arrow-nudge: 0px;
+    translate: 4px;
+  }
+  @keyframes event-announcement-enter {
+    from {
+      opacity: 0;
+      transform: translateY(-4px);
+    }
+  }
+  @keyframes event-announcement-pulse {
+    0% {
+      opacity: 0;
+      transform: scale(0.8);
+    }
+    4% {
+      opacity: 0.35;
+    }
+    16%,
+    100% {
+      opacity: 0;
+      transform: scale(1.65);
+    }
+  }
+  @keyframes event-announcement-nudge {
+    45% {
+      transform: translateX(var(--event-arrow-nudge, 3px));
+    }
+  }
 }
 .event-detail {
   background: #f9f7f3;
@@ -119,8 +206,10 @@
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 0.25rem 0.6rem;
   }
-  .event-announcement-title {
+  .event-announcement-primary {
     grid-column: 1 / -1;
+  }
+  .event-announcement-title {
     display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
@@ -128,6 +217,7 @@
   }
   .event-announcement-meta {
     display: block;
+    max-inline-size: none;
   }
   .event-announcement-meta span + span::before {
     margin-inline: 0.35rem;

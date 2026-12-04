@@ -177,7 +177,7 @@ test('event editor points staff to the invalid field on save and publish', async
   }
 });
 
-test('Back Office creates and previews a bilingual announcement, then storefront renders the strip and detail at three sizes', async ({
+test('Back Office creates and previews a bilingual announcement, then storefront renders the strip and detail at four sizes', async ({
   page,
 }, info) => {
   test.setTimeout(90000);
@@ -207,9 +207,12 @@ test('Back Office creates and previews a bilingual announcement, then storefront
     const titleEn =
       eventForm.titleEn +
       ' — The December Exhibition and a Preview of the New Indonesian Collection';
+    const venueName =
+      'Plaza Ambarrukmo Mall, Ground Floor Atrium and Exhibition Pavilion, Yogyakarta';
     for (const [name, value] of Object.entries({
       ...campaign,
       titleEn,
+      venueName,
       announcementEn:
         campaign.announcementEn +
         ' for a preview of the new December collection and a week of conversations at the Ground Floor Atrium.',
@@ -304,6 +307,7 @@ test('Back Office creates and previews a bilingual announcement, then storefront
     for (const viewport of [
       { width: 1440, height: 900 },
       { width: 1920, height: 1080 },
+      { width: 1024, height: 768 },
       { width: 390, height: 844 },
     ]) {
       await page.setViewportSize(viewport);
@@ -311,8 +315,37 @@ test('Back Office creates and previews a bilingual announcement, then storefront
         ['/', eventPath, titleEn],
         ['/id', '/id/acara/' + eventForm.slug, eventForm.titleId],
       ]) {
+        await page.emulateMedia({ reducedMotion: 'no-preference' });
         await go(page, home!);
         await expect(strip(page)).toBeVisible();
+        const link = strip(page).getByRole('link');
+        const arrow = link.locator('.event-announcement-arrow');
+        const dot = link.locator('.event-announcement-dot');
+        await expect(link).toHaveAttribute('href', path!);
+        await expect(link).toHaveAccessibleName(
+          home === '/id' ? /Lihat acara/ : /View event/,
+        );
+        await expect(link.locator('.event-announcement-meta')).toContainText(
+          venueName,
+        );
+        await expect(dot).toBeInViewport({ ratio: 1 });
+        await expect(arrow).toBeInViewport({ ratio: 1 });
+        const geometry = () =>
+          strip(page).evaluate((node) => ({
+            height: node.getBoundingClientRect().height,
+            contentTop: node.nextElementSibling?.getBoundingClientRect().top,
+          }));
+        const withMotion = await geometry();
+        expect(
+          await dot.evaluate(
+            (node) => getComputedStyle(node, '::after').animationDuration,
+          ),
+        ).toBe('5s');
+        await expect(arrow).toHaveCSS('animation-iteration-count', '1');
+        await expect(link.locator('.event-announcement-primary')).toHaveCSS(
+          'animation-duration',
+          '0.36s',
+        );
         await expect(dialog(page)).toHaveCount(0);
         expect(
           await strip(page).evaluate((node) =>
@@ -329,13 +362,28 @@ test('Back Office creates and previews a bilingual announcement, then storefront
           await page.keyboard.press('Escape');
           await expect(page.locator('#mobile-drawer')).toBeHidden();
         }
+        await link.focus();
+        await page.keyboard.press('Shift+Tab');
+        await page.keyboard.press('Tab');
+        await expect(link).toBeFocused();
+        await expect(link).toHaveCSS('outline-style', 'solid');
+        await expect(arrow).toHaveCSS('translate', '4px');
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        expect(
+          await strip(page).evaluate(
+            (node) => node.getAnimations({ subtree: true }).length,
+          ),
+        ).toBe(0);
+        await expect(arrow).toHaveCSS('translate', 'none');
+        expect(await geometry()).toEqual(withMotion);
+        await link.blur();
         await page.screenshot({
           path: info.outputPath(
             viewport.width +
               (home === '/id' ? '-id-strip.png' : '-en-strip.png'),
           ),
         });
-        await strip(page).getByRole('link').click();
+        await link.click();
         await expect(page).toHaveURL(eventBase + path);
         await expect(page.getByRole('heading', { level: 1 })).toHaveText(
           title!,
@@ -414,6 +462,9 @@ test('image campaign is lazy, optional, localized, accessible and capped by sess
     await expect(dialog(page)).toBeHidden();
     await expect(focus).toBeFocused();
     await expect(strip(page)).toBeVisible();
+    await expect(
+      strip(page).locator('.event-announcement-signal'),
+    ).toBeVisible();
     await go(page, '/id/koleksi');
     await delay(page);
     await expect(dialog(page)).toBeHidden();
