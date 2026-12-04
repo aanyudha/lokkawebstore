@@ -318,9 +318,10 @@ test('cart, delivery selection and review create an immutable unpaid order in EN
       .getByRole('button', { name: 'Cancel order', exact: true })
       .click();
     await expect(page.locator('[data-order-status]')).toHaveText('Cancelled');
+    await page.getByRole('button', { name: 'Menu', exact: true }).click();
     await page
-      .locator('.lang-switcher')
-      .getByText('ID', { exact: true })
+      .locator('#mobile-drawer')
+      .getByRole('link', { name: 'Bahasa Indonesia', exact: true })
       .click();
     await expect(page).toHaveURL(`${base}/id/akun/pesanan/${number}`);
     await expect(page.locator('[data-order-status]')).toHaveText('Dibatalkan');

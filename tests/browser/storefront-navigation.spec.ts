@@ -11,6 +11,7 @@ import { readEnv } from '../../src/config/env.js';
 
 test('storefront categories and authenticated customer identity stay consistent on the LAN origin', async () => {
   test.setTimeout(180000);
+  const info = test.info();
   const f = await storefrontNavigationFixture();
   const base = 'http://192.168.1.122:3000',
     marker = randomUUID();
@@ -73,6 +74,11 @@ test('storefront categories and authenticated customer identity stay consistent 
     viewport: { width: 1440, height: 900 },
     serviceWorkers: 'block',
   });
+  const mobile = await browser.newPage({
+    isMobile: true,
+    hasTouch: true,
+    serviceWorkers: 'block',
+  });
   const errors: string[] = [],
     bad: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -84,18 +90,131 @@ test('storefront categories and authenticated customer identity stay consistent 
     if (r.status() >= 400 && !r.url().endsWith('/favicon.ico'))
       bad.push(`${r.status()} ${r.url()}`);
   });
-  const go = async (path: string) => {
-    const response = await page.goto(base + path);
+  const go = async (path: string, target = page) => {
+    const response = await target.goto(base + path);
     expect(response?.headers()['x-navigation-qa']).toBe(marker);
     expect(response?.status()).toBe(200);
   };
   const account = page.locator('.header-actions > .header-account');
   const categories = page.locator('.main-nav a');
+  const mobileSizes = [
+    { width: 320, height: 700 },
+    { width: 360, height: 800 },
+    { width: 375, height: 812 },
+    { width: 390, height: 844 },
+    { width: 430, height: 932 },
+  ];
+  async function checkMobileHeader(locale: 'en' | 'id', name?: string) {
+    const top = mobile.locator('.header-inner');
+    const drawer = mobile.locator('#mobile-drawer');
+    const menu = top.getByRole('button', { name: 'Menu' });
+    const logo = top.getByRole('link', { name: 'LOKKA' });
+    const cart = top.getByRole('link', { name: /^(Cart|Keranjang) \(/ });
+    await expect(logo).toBeInViewport({ ratio: 1 });
+    await expect(cart).toBeInViewport({ ratio: 1 });
+    await expect(menu).toBeInViewport({ ratio: 1 });
+    await expect(cart).toHaveAttribute(
+      'href',
+      locale === 'en' ? '/cart' : '/id/keranjang',
+    );
+    await expect(cart.locator('[data-cart-count]')).toHaveText('0');
+    await expect(top.getByRole('link')).toHaveCount(2);
+    await expect(
+      top.locator('.header-account, .lang-switcher').first(),
+    ).toBeHidden();
+    await expect(top.locator('.lang-switcher')).toBeHidden();
+    const image = logo.getByRole('img');
+    const aspectRatio = await image.evaluate(
+      (node: HTMLImageElement) => node.naturalWidth / node.naturalHeight,
+    );
+    const logoBox = (await image.boundingBox())!;
+    const cartBox = (await cart.boundingBox())!;
+    const menuBox = (await menu.boundingBox())!;
+    expect(logoBox.width / logoBox.height).toBeCloseTo(aspectRatio);
+    expect(logoBox.height).toBeGreaterThanOrEqual(26);
+    expect(logoBox.x + logoBox.width).toBeLessThanOrEqual(cartBox.x);
+    expect(cartBox.x + cartBox.width).toBeLessThanOrEqual(menuBox.x);
+    expect(menuBox.width).toBeGreaterThanOrEqual(36);
+    expect(menuBox.height).toBeGreaterThanOrEqual(36);
+    expect(cartBox.y + cartBox.height / 2).toBeCloseTo(
+      menuBox.y + menuBox.height / 2,
+      0,
+    );
+    expect(logoBox.y + logoBox.height / 2).toBeCloseTo(
+      menuBox.y + menuBox.height / 2,
+      0,
+    );
+    expect(
+      await mobile.evaluate(() => document.documentElement.scrollWidth),
+    ).toBe(mobile.viewportSize()!.width);
+    await expect(menu).toHaveAttribute('aria-controls', 'mobile-drawer');
+    await expect(menu).toHaveAttribute('aria-expanded', 'false');
+    const width = mobile.viewportSize()!.width;
+    if (!name && locale === 'en') {
+      await mobile.screenshot({ path: info.outputPath(`header-${width}.png`) });
+    }
+    await menu.focus();
+    await menu.press('Enter');
+    await expect(menu).toHaveAttribute('aria-expanded', 'true');
+    await expect(drawer).toBeVisible();
+    const drawerAccount = drawer.getByRole('link', {
+      name: name ?? (locale === 'en' ? 'Sign in' : 'Masuk'),
+      exact: true,
+    });
+    const accountPath = locale === 'en' ? '/account' : '/id/akun';
+    await expect(drawerAccount).toHaveAttribute(
+      'href',
+      name
+        ? accountPath
+        : locale === 'en'
+          ? '/account/login'
+          : '/id/akun/masuk',
+    );
+    await expect(drawerAccount).toBeInViewport({ ratio: 1 });
+    expect(
+      await drawerAccount.evaluate(
+        (node) =>
+          node.scrollWidth <= node.clientWidth &&
+          node.scrollHeight <= node.clientHeight,
+      ),
+    ).toBe(true);
+    await expect(drawer.locator('nav > a')).toHaveCount(2);
+    const english = drawer.getByRole('link', { name: 'English', exact: true });
+    const indonesian = drawer.getByRole('link', {
+      name: 'Bahasa Indonesia',
+      exact: true,
+    });
+    await expect(english).toHaveAttribute('href', '/');
+    await expect(indonesian).toHaveAttribute('href', '/id');
+    await drawerAccount.focus();
+    await mobile.keyboard.press('Tab');
+    await expect(english).toBeFocused();
+    await mobile.keyboard.press('Tab');
+    await expect(indonesian).toBeFocused();
+    if (width === 390 && locale === 'en') {
+      const audience = name ? 'signed-in' : 'signed-out';
+      await mobile.screenshot({
+        path: info.outputPath(`drawer-390-${audience}.png`),
+        animations: 'disabled',
+      });
+    }
+    await mobile.keyboard.press('Escape');
+    await expect(drawer).toBeHidden();
+    await expect(menu).toHaveAttribute('aria-expanded', 'false');
+    await expect(menu).toBeFocused();
+  }
   try {
     await go('/');
     await expect(categories).toHaveText(['First category', 'Ready to Wear']);
     await expect(account).toHaveText('Sign in');
     await expect(account).toHaveAttribute('href', '/account/login');
+    for (const viewport of mobileSizes) {
+      await mobile.setViewportSize(viewport);
+      await go('/', mobile);
+      await checkMobileHeader('en');
+    }
+    await go('/id', mobile);
+    await checkMobileHeader('id');
     await page.screenshot({
       path: 'test-results/navigation-en-logged-out.png',
       fullPage: false,
@@ -159,8 +278,12 @@ test('storefront categories and authenticated customer identity stay consistent 
     }
     const longName = 'Diego ' + 'Nusantara '.repeat(14).trim();
     await f.auth.updateName(f.customer.customer.id, longName);
-    for (const width of [1440, 1024, 768, 430, 390, 375, 360]) {
-      await page.setViewportSize({ width, height: 900 });
+    for (const viewport of [
+      { width: 1440, height: 900 },
+      { width: 1024, height: 768 },
+      { width: 768, height: 1024 },
+    ]) {
+      await page.setViewportSize(viewport);
       for (const path of ['/', '/id']) {
         await go(path);
         await expect(account).toHaveText(longName);
@@ -176,21 +299,24 @@ test('storefront categories and authenticated customer identity stay consistent 
         expect(
           await account.evaluate((el) => getComputedStyle(el).textOverflow),
         ).toBe('ellipsis');
-        if (width < 768) {
-          await page.locator('[data-menu-toggle]').click();
-          await expect(page.locator('#mobile-drawer')).toBeVisible();
-          await expect(
-            page.locator('#mobile-drawer .header-account'),
-          ).toHaveText(longName);
-          await expect(page.locator('#mobile-drawer > nav > a')).toHaveCount(2);
-          await page.locator('[data-menu-toggle]').press('Escape');
-          await expect(page.locator('#mobile-drawer')).toBeHidden();
-        }
+        await expect(account).toBeVisible();
+        await expect(
+          page.locator('.lang-switcher').getByRole('link'),
+        ).toHaveCount(2);
+        await expect(page.locator('[data-menu-toggle]')).toBeHidden();
       }
       await page.screenshot({
-        path: `test-results/navigation-long-name-${width}.png`,
+        path: info.outputPath(`header-${viewport.width}.png`),
         fullPage: false,
       });
+    }
+    await mobile.context().addCookies(await page.context().cookies());
+    for (const viewport of mobileSizes) {
+      await mobile.setViewportSize(viewport);
+      await go('/', mobile);
+      await checkMobileHeader('en', longName);
+      await go('/id', mobile);
+      await checkMobileHeader('id', longName);
     }
     expect(errors).toEqual([]);
     expect(bad).toEqual([]);

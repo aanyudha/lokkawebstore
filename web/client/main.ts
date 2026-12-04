@@ -54,7 +54,7 @@ document
   });
 
 // ─── Mobile menu toggle ──────────────────────
-const toggle = document.querySelector('[data-menu-toggle]');
+const toggle = document.querySelector<HTMLButtonElement>('[data-menu-toggle]');
 if (toggle) {
   const drawer = document.getElementById(
     toggle.getAttribute('aria-controls') ?? '',
@@ -73,6 +73,7 @@ if (toggle) {
       ) {
         toggle.setAttribute('aria-expanded', 'false');
         drawer.hidden = true;
+        toggle.focus();
       }
     });
   }

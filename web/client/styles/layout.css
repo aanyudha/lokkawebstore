@@ -193,6 +193,46 @@
   border-color: var(--color-ink);
 }
 
+@media (width < 768px) {
+  .header-inner {
+    padding-inline: clamp(var(--space-md), 5vw, var(--space-xl));
+    gap: var(--space-sm);
+  }
+
+  .header-inner .brand {
+    flex-shrink: 1;
+    min-width: 0;
+  }
+
+  .header-inner .brand-logo {
+    width: 60px;
+    max-width: 100%;
+    height: auto;
+  }
+
+  .header-actions {
+    flex-shrink: 0;
+    gap: var(--space-sm);
+  }
+
+  .header-actions > .header-cart {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+
+  .header-actions > :is(.header-account, .lang-switcher) {
+    display: none;
+  }
+
+  .mobile-lang .header-account {
+    flex: 0 0 100%;
+    max-width: none;
+    overflow: visible;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+}
+
 /* ──────────────────────────────────────────────
    FOOTER
    ────────────────────────────────────────────── */

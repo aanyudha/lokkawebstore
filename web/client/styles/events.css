@@ -27,7 +27,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;
-  color: var(--color-brand-light);
+  color: var(--color-brand);
   font-size: 0.625rem;
   font-weight: 700;
   letter-spacing: 0.13em;
@@ -95,10 +95,10 @@
     animation: event-announcement-enter 360ms ease-out;
   }
   .event-announcement-dot::after {
-    animation: event-announcement-pulse 5s ease-out 600ms infinite;
+    animation: event-announcement-pulse 4s ease-out 400ms infinite;
   }
   .event-announcement-arrow {
-    animation: event-announcement-nudge 480ms ease-in-out 650ms;
+    animation: event-announcement-nudge 960ms ease-in-out 400ms;
     transition: translate 180ms ease-out;
   }
   .event-announcement-inner:is(:hover, :focus-visible)
@@ -117,17 +117,25 @@
       opacity: 0;
       transform: scale(0.8);
     }
-    4% {
-      opacity: 0.35;
+    7% {
+      opacity: 0.56;
     }
-    16%,
+    26%,
     100% {
       opacity: 0;
-      transform: scale(1.65);
+      transform: scale(1.9);
     }
   }
   @keyframes event-announcement-nudge {
-    45% {
+    0%,
+    35%,
+    55%,
+    90%,
+    100% {
+      transform: translateX(0);
+    }
+    18%,
+    73% {
       transform: translateX(var(--event-arrow-nudge, 3px));
     }
   }

@@ -178,21 +178,38 @@ test('event editor points staff to the invalid field on save and publish', async
 });
 
 test('Back Office creates and previews a bilingual announcement, then storefront renders the strip and detail at four sizes', async ({
-  page,
+  browser,
+  page: desktopPage,
 }, info) => {
   test.setTimeout(90000);
   const f = await eventFixture();
-  const failures: string[] = [];
-  page.on('pageerror', (error) => failures.push(error.message));
-  page.on('response', (response) => {
-    if (
-      response.status() >= 400 &&
-      ['image', 'script', 'stylesheet'].includes(
-        response.request().resourceType(),
-      )
-    )
-      failures.push(response.url());
+  const mobile = await browser.newContext({
+    isMobile: true,
+    hasTouch: true,
+    viewport: { width: 390, height: 844 },
   });
+  const mobilePage = await mobile.newPage();
+  await mobile.addInitScript(() => {
+    document.addEventListener('animationstart', (event) => {
+      if (event.animationName !== 'event-announcement-nudge') return;
+      const arrow = event.target as HTMLElement;
+      arrow.getAnimations()[0]?.pause();
+    });
+  });
+  const page = desktopPage;
+  const failures: string[] = [];
+  for (const view of [desktopPage, mobilePage]) {
+    view.on('pageerror', (error) => failures.push(error.message));
+    view.on('response', (response) => {
+      if (
+        response.status() >= 400 &&
+        ['image', 'script', 'stylesheet'].includes(
+          response.request().resourceType(),
+        )
+      )
+        failures.push(response.url());
+    });
+  }
   try {
     await f.app.listen({ host: '127.0.0.1', port: 3076 });
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -310,6 +327,7 @@ test('Back Office creates and previews a bilingual announcement, then storefront
       { width: 1024, height: 768 },
       { width: 390, height: 844 },
     ]) {
+      const page = viewport.width === 390 ? mobilePage : desktopPage;
       await page.setViewportSize(viewport);
       for (const [home, path, title] of [
         ['/', eventPath, titleEn],
@@ -337,10 +355,12 @@ test('Back Office creates and previews a bilingual announcement, then storefront
           }));
         const withMotion = await geometry();
         expect(
-          await dot.evaluate(
-            (node) => getComputedStyle(node, '::after').animationDuration,
-          ),
-        ).toBe('5s');
+          await dot.evaluate((node) => {
+            const style = getComputedStyle(node, '::after');
+            return [style.animationName, style.animationDuration];
+          }),
+        ).toEqual(['event-announcement-pulse', '4s']);
+        await expect(dot).toHaveCSS('color', 'rgb(61, 43, 31)');
         await expect(arrow).toHaveCSS('animation-iteration-count', '1');
         await expect(link.locator('.event-announcement-primary')).toHaveCSS(
           'animation-duration',
@@ -356,6 +376,85 @@ test('Back Office creates and previews a bilingual announcement, then storefront
           await page.evaluate(() => document.documentElement.scrollWidth),
         ).toBeLessThanOrEqual(viewport.width);
         if (viewport.width === 390) {
+          expect(
+            await page.evaluate(
+              () =>
+                matchMedia('(prefers-reduced-motion: no-preference)').matches,
+            ),
+          ).toBe(true);
+          await expect
+            .poll(() =>
+              arrow.evaluate((node) =>
+                node
+                  .getAnimations()
+                  .some((animation) => animation.playState === 'paused'),
+              ),
+            )
+            .toBe(true);
+          const motion = await link.evaluate(async (node) => {
+            const animations = node.getAnimations({ subtree: true });
+            const pulse = animations.find(
+              (animation) =>
+                animation instanceof CSSAnimation &&
+                animation.animationName === 'event-announcement-pulse',
+            )!;
+            const nudge = animations.find(
+              (animation) =>
+                animation instanceof CSSAnimation &&
+                animation.animationName === 'event-announcement-nudge',
+            )!;
+            const ring = node.querySelector('.event-announcement-dot')!;
+            const arrow = node.querySelector('.event-announcement-arrow')!;
+            const pulseWasRunning = pulse.playState === 'running';
+            pulse.pause();
+            await pulse.ready;
+            const pulseDelay = pulse.effect!.getTiming().delay ?? 0;
+            const ringSamples = [0, 280, 800, 3000].map((time) => {
+              pulse.currentTime = pulseDelay + time;
+              const style = getComputedStyle(ring, '::after');
+              return {
+                opacity: Number(style.opacity),
+                scale: new DOMMatrixReadOnly(style.transform).a,
+              };
+            });
+            const { delay = 0, duration } = nudge.effect!.getComputedTiming();
+            const arrowSamples = [0, 0.18, 0.45, 0.73, 0.95].map((progress) => {
+              nudge.currentTime = delay + Number(duration) * progress;
+              const transform = getComputedStyle(arrow).transform;
+              return new DOMMatrixReadOnly(transform).e;
+            });
+            nudge.finish();
+            pulse.currentTime = pulseDelay + 280;
+            return {
+              pulseWasRunning,
+              ringSamples,
+              arrowSamples,
+              overflow: [
+                ring.parentElement!,
+                ring.parentElement!.parentElement!,
+                node,
+              ].map((element) => getComputedStyle(element).overflow),
+            };
+          });
+          expect(motion.pulseWasRunning).toBe(true);
+          expect(motion.ringSamples[0]).toEqual({ opacity: 0, scale: 0.8 });
+          expect(motion.ringSamples[1]!.opacity).toBeCloseTo(0.56);
+          expect(motion.ringSamples[2]!.scale).toBeGreaterThan(
+            motion.ringSamples[1]!.scale,
+          );
+          expect(motion.ringSamples[2]!.opacity).toBeLessThan(
+            motion.ringSamples[1]!.opacity,
+          );
+          expect(motion.ringSamples[3]).toEqual({ opacity: 0, scale: 1.9 });
+          expect(motion.arrowSamples).toEqual([0, 3, 0, 3, 0]);
+          expect(motion.overflow).toEqual(['visible', 'visible', 'visible']);
+          await page.screenshot({
+            path: info.outputPath(
+              home === '/id'
+                ? '390-id-pulse-peak.png'
+                : '390-en-pulse-peak.png',
+            ),
+          });
           const menu = page.locator('[data-menu-toggle]');
           await menu.click();
           await expect(page.locator('#mobile-drawer')).toBeVisible();
@@ -370,10 +469,20 @@ test('Back Office creates and previews a bilingual announcement, then storefront
         await expect(arrow).toHaveCSS('translate', '4px');
         await page.emulateMedia({ reducedMotion: 'reduce' });
         expect(
+          await page.evaluate(
+            () => matchMedia('(prefers-reduced-motion: reduce)').matches,
+          ),
+        ).toBe(true);
+        expect(
           await strip(page).evaluate(
             (node) => node.getAnimations({ subtree: true }).length,
           ),
         ).toBe(0);
+        await expect(link.locator('.event-announcement-cta')).toHaveCSS(
+          'text-decoration-line',
+          'underline',
+        );
+        await expect(link).toHaveCSS('outline-style', 'solid');
         await expect(arrow).toHaveCSS('translate', 'none');
         expect(await geometry()).toEqual(withMotion);
         await link.blur();
@@ -401,6 +510,7 @@ test('Back Office creates and previews a bilingual announcement, then storefront
     }
     expect(failures).toEqual([]);
   } finally {
+    await mobile.close();
     await f.close();
   }
 });
