@@ -52,6 +52,16 @@ export const adminNavigation = [
     ],
   },
   {
+    label: 'Marketing',
+    items: [
+      {
+        label: 'Events & Announcements',
+        href: '/admin/settings/events',
+        area: 'events',
+      },
+    ],
+  },
+  {
     label: 'Finance',
     items: [
       {
@@ -100,11 +110,6 @@ export const adminNavigation = [
     label: 'Settings',
     items: [
       { label: 'Homepage', href: '/admin/settings/homepage', area: 'homepage' },
-      {
-        label: 'Events & Announcements',
-        href: '/admin/settings/events',
-        area: 'events',
-      },
       {
         label: 'Fulfillment',
         href: '/admin/settings/fulfillment',
@@ -168,7 +173,10 @@ function metadata(page: string, data: Record<string, unknown>) {
       title: 'Events & Announcements',
       description: 'Schedule storefront announcements and editorial campaigns.',
       area: 'events',
-      breadcrumbs: [{ label: 'Settings' }, { label: 'Events & Announcements' }],
+      breadcrumbs: [
+        { label: 'Marketing' },
+        { label: 'Events & Announcements' },
+      ],
       action: { label: 'New event', href: '/admin/settings/events/new' },
     },
     'event-form': {
@@ -177,7 +185,7 @@ function metadata(page: string, data: Record<string, unknown>) {
         'Manage bilingual event details, timing, and campaign media.',
       area: 'events',
       breadcrumbs: [
-        { label: 'Settings' },
+        { label: 'Marketing' },
         { label: 'Events & Announcements', href: '/admin/settings/events' },
         { label: data.event ? 'Edit event' : 'New event' },
       ],

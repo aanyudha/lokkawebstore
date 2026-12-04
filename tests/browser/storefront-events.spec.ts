@@ -61,6 +61,12 @@ test('event editor points staff to the invalid field on save and publish', async
       await page.getByRole('button', { name: button, exact: true }).click();
       expect((await response).status()).toBe(422);
       await expect(page).toHaveURL(eventBase + path);
+      await expect(
+        page.getByRole('navigation', { name: 'Breadcrumb' }),
+      ).toContainText('Marketing');
+      await expect(
+        page.locator('#admin-sidebar [aria-current="page"]'),
+      ).toHaveAttribute('href', admin);
       const control = page.locator('#' + id);
       const summary = page.getByRole('alert');
       await expect(summary).toContainText('Periksa formulir.');
@@ -217,6 +223,78 @@ test('Back Office creates and previews a bilingual announcement, then storefront
       campaign.popupHeadlineEn,
     );
     const eventId = new URL(page.url()).pathname.split('/').at(-2)!;
+    const editPath = `${admin}/${eventId}/edit`;
+    for (const viewport of [
+      { width: 1440, height: 900 },
+      { width: 768, height: 1024 },
+      { width: 390, height: 844 },
+    ]) {
+      await page.setViewportSize(viewport);
+      for (const path of [admin, admin + '/new', editPath]) {
+        expect((await go(page, path))?.status()).toBe(200);
+        await expect(page).toHaveURL(eventBase + path);
+        await expect(
+          page.getByRole('navigation', { name: 'Breadcrumb' }),
+        ).toContainText('Marketing');
+        const menu = page.getByRole('button', { name: 'Menu', exact: true });
+        if (viewport.width < 1024) {
+          await menu.click();
+          await expect(
+            page.getByRole('dialog', { name: 'Back office navigation' }),
+          ).toBeVisible();
+        } else {
+          await expect(menu).toBeHidden();
+        }
+        const nav = page.getByRole('navigation', {
+          name: 'Admin',
+          exact: true,
+        });
+        const sections = nav.locator('.sidebar-section');
+        await expect(sections.locator('.sidebar-section-title')).toHaveText([
+          'Overview',
+          'Products',
+          'Sales',
+          'Marketing',
+          'Finance',
+          'Reports',
+          'Settings',
+        ]);
+        const eventsLink = nav.getByRole('link', {
+          name: 'Events & Announcements',
+          exact: true,
+        });
+        await expect(eventsLink).toHaveCount(1);
+        await expect(eventsLink).toHaveAttribute('href', admin);
+        await expect(eventsLink).toHaveAttribute('aria-current', 'page');
+        await expect(eventsLink).toBeInViewport();
+        await expect(nav.locator('[aria-current="page"]')).toHaveCount(1);
+        await expect(sections.nth(3).getByRole('link')).toHaveText(
+          'Events & Announcements',
+        );
+        await expect(sections.last().getByRole('link')).toHaveText([
+          'Homepage',
+          'Fulfillment',
+        ]);
+        expect(
+          await nav.evaluate((element) => element.scrollWidth),
+        ).toBeLessThanOrEqual(
+          await nav.evaluate((element) => element.clientWidth),
+        );
+        expect(
+          await page.evaluate(() => document.documentElement.scrollWidth),
+        ).toBeLessThanOrEqual(viewport.width);
+        if (path === editPath)
+          await page.screenshot({
+            path: info.outputPath(`${viewport.width}-marketing-navigation.png`),
+          });
+        if (viewport.width < 1024) {
+          await page.keyboard.press('Escape');
+          await expect(menu).toBeFocused();
+        }
+      }
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await go(page, editPath);
     await expect(page.locator('.status-badge').first()).toHaveText('draft');
     await expect(page.getByRole('button', { name: 'Publish' })).toBeVisible();
     expect((await page.request.get(eventBase + eventPath)).status()).toBe(404);
