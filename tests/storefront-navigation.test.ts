@@ -94,7 +94,7 @@ it('uses ordered, active translated root categories across storefront and accoun
   expect(header(expiredLogin.body)).toContain('/category/ready-to-wear');
 });
 
-it('shows only the authenticated customer name in EN/ID and retains the account target', async () => {
+it('shows the customer name on desktop and the localized Account label on mobile', async () => {
   for (const [path, target] of [
     ['/', '/account'],
     ['/id', '/id/akun'],
@@ -110,9 +110,15 @@ it('shows only the authenticated customer name in EN/ID and retains the account 
     });
     expect(response.statusCode).toBe(200);
     const nav = header(response.body);
-    expect(nav).toContain('>Diego</a>');
-    expect(nav).toContain(`href="${target}"`);
-    expect(nav).not.toContain('>Account</a>');
+    const mobileLabel = path!.startsWith('/id') ? 'Akun' : 'Account';
+    expect(nav).toContain(
+      `class="mobile-header-account" href="${target}">${mobileLabel}</a>`,
+    );
+    expect(nav).toMatch(
+      new RegExp(
+        `class="header-account"\\s+href="${target}"\\s+title="Diego"\\s*>Diego</a>`,
+      ),
+    );
     for (const secret of [
       f.customer.customer.passwordHash,
       f.customer.sessionToken,
@@ -176,9 +182,12 @@ it('uses localized Account for missing or whitespace-only name presentation', as
         navigationCategories: [],
         t: (key: string) => t(locale, key),
       });
-      expect(nav).toContain(`>${locale === 'en' ? 'Account' : 'Akun'}</a>`);
-      expect(nav).toContain(
-        `href="${locale === 'en' ? '/account' : '/id/akun'}"`,
+      const label = locale === 'en' ? 'Account' : 'Akun';
+      const target = locale === 'en' ? '/account' : '/id/akun';
+      expect(nav).toMatch(
+        new RegExp(
+          `class="header-account"\\s+href="${target}"\\s+title="${label}"\\s*>${label}</a>`,
+        ),
       );
     }
   }

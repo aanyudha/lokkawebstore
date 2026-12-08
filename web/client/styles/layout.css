@@ -67,9 +67,21 @@
   gap: var(--space-md);
 }
 
-.mobile-header-account,
-.header-cart-icon {
+.mobile-header-account {
   display: none;
+}
+
+.header-orders {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+}
+
+.header-orders:hover {
+  color: var(--color-ink);
 }
 
 /* ── Language switcher ── */
@@ -200,8 +212,8 @@
 
 @media (width < 768px) {
   .header-inner {
-    padding-inline: clamp(var(--space-md), 5vw, var(--space-xl));
-    gap: var(--space-sm);
+    padding-inline: clamp(var(--space-sm), 3vw, var(--space-xl));
+    gap: var(--space-xs);
   }
 
   .header-inner .brand {
@@ -217,52 +229,43 @@
 
   .header-actions {
     flex-shrink: 0;
-    gap: var(--space-sm);
+    margin-inline-start: auto;
+    gap: var(--space-xs);
   }
 
   .mobile-header-account,
+  .header-orders,
   .header-actions > .header-cart {
     display: inline-flex;
     align-items: center;
-    min-height: 36px;
+    min-height: 44px;
+    padding-inline: var(--space-xs);
     font-size: 0.8125rem;
     font-weight: 500;
+    text-transform: none;
+    letter-spacing: normal;
     white-space: nowrap;
-  }
-
-  .mobile-header-account {
-    padding-inline: var(--space-xs);
   }
 
   .header-actions > .header-cart {
     gap: var(--space-xs);
-    flex-shrink: 0;
-    padding-inline: var(--space-xs);
   }
 
-  .header-cart-icon {
-    display: block;
-  }
-
-  .header-cart-label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
+  .header-cart-count {
+    min-width: 1.25rem;
+    padding: 0.125rem var(--space-xs);
+    border-radius: 1rem;
+    background: var(--color-brand-bg);
+    color: var(--color-brand);
+    font-size: 0.6875rem;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.4;
+    text-align: center;
   }
 
   .header-cart-punctuation,
   .header-actions > :is(.header-account, .lang-switcher) {
     display: none;
-  }
-
-  .mobile-lang .header-account {
-    flex: 0 0 100%;
-    max-width: none;
-    overflow: visible;
-    overflow-wrap: anywhere;
-    white-space: normal;
   }
 }
 

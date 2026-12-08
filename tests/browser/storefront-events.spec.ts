@@ -4,7 +4,9 @@ import { mkdir, readFile, rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { promisify } from 'node:util';
 import sharp from 'sharp';
+import { createCustomerAuth } from '../../src/modules/customer/service.js';
 import { EVENT_VIDEO_MAX_DURATION_SECONDS } from '../../src/modules/storefront/event-media.js';
+import { registerVerifiedFixture } from '../helpers/customer-email-fixture.js';
 import {
   eventBase,
   eventFixture,
@@ -515,6 +517,36 @@ test('Back Office creates and previews a bilingual announcement, then storefront
         });
       }
     }
+    const customer = await registerVerifiedFixture(createCustomerAuth(f.db), {
+      name: 'Cart customer',
+      email: 'cart-customer@example.test',
+      password: 'temporary-customer-password',
+    });
+    await mobile.addCookies([
+      { name: 'lokka_customer', value: customer.sessionToken, url: eventBase },
+      {
+        name: 'lokka_customer_csrf',
+        value: customer.csrfToken,
+        url: eventBase,
+      },
+    ]);
+    await mobilePage.setViewportSize({ width: 360, height: 800 });
+    await go(mobilePage, '/cart');
+    await expect(strip(mobilePage)).toBeVisible();
+    await expect(
+      mobilePage.locator('.event-announcement + .cart-page'),
+    ).toBeVisible();
+    await expect(strip(mobilePage).getByRole('link')).toHaveCSS(
+      'padding-block-start',
+      '8px',
+    );
+    await expect(
+      mobilePage.getByRole('region', { name: 'Your cart is empty' }),
+    ).toBeVisible();
+    await mobilePage.screenshot({
+      path: info.outputPath('360-cart-with-announcement.png'),
+      fullPage: true,
+    });
     expect(failures).toEqual([]);
   } finally {
     await mobile.close();

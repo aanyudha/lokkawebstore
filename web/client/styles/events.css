@@ -214,6 +214,9 @@
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 0.25rem 0.6rem;
   }
+  .event-announcement:has(+ .cart-page) .event-announcement-inner {
+    padding-block: var(--space-sm);
+  }
   .event-announcement-primary {
     grid-column: 1 / -1;
   }

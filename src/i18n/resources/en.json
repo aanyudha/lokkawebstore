@@ -205,6 +205,8 @@
     "lineTotal": "Line total",
     "actions": "Actions",
     "empty": "Your cart is empty.",
+    "emptyTitle": "Your cart is empty",
+    "emptyDescription": "Add pieces you love to continue.",
     "noOrders": "You have no orders yet.",
     "stock": "Available stock",
     "unavailable": "Unavailable. Update or remove this item.",

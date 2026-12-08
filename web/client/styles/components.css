@@ -300,6 +300,51 @@
 .shop-page {
   padding-bottom: 4rem;
 }
+
+.catalog-page.cart-page {
+  padding-block: clamp(var(--space-md), 5vw, var(--space-xl)) var(--space-md);
+}
+
+.cart-page + .site-footer {
+  margin-top: var(--space-lg);
+}
+
+.cart-price-note {
+  margin-top: var(--space-xs);
+  color: var(--color-text-secondary);
+  font-size: 0.8125rem;
+}
+
+.cart-empty {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-sm);
+  margin: var(--space-lg) auto 0;
+  max-width: 40rem;
+  padding: clamp(var(--space-xl), 7vw, var(--space-2xl)) var(--space-md);
+  border: 1px solid var(--color-border-light);
+  background: var(--color-warm-white);
+  color: var(--color-text-secondary);
+  text-align: center;
+}
+
+.cart-empty-icon {
+  color: var(--color-brand-light);
+}
+
+.cart-empty h2 {
+  color: var(--color-ink);
+  font-size: 1.25rem;
+}
+
+.cart-empty p {
+  font-size: 0.875rem;
+}
+
+.cart-empty .btn {
+  margin-top: var(--space-sm);
+}
+
 .shop-table-wrap {
   overflow-x: auto;
   margin-block: 1.5rem;

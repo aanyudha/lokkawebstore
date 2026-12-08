@@ -205,6 +205,8 @@
     "lineTotal": "Total item",
     "actions": "Tindakan",
     "empty": "Keranjang Anda kosong.",
+    "emptyTitle": "Keranjang Anda kosong",
+    "emptyDescription": "Tambahkan produk yang Anda sukai untuk melanjutkan.",
     "noOrders": "Anda belum memiliki pesanan.",
     "stock": "Stok tersedia",
     "unavailable": "Tidak tersedia. Perbarui atau hapus item ini.",

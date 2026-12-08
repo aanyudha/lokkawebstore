@@ -140,7 +140,30 @@ test('cart, delivery selection and review create an immutable unpaid order in EN
     await expect(
       page.getByRole('link', { name: 'Checkout', exact: true }),
     ).toHaveCount(0);
-    await expect(page.getByText('Your cart is empty.')).toBeVisible();
+    const empty = page.getByRole('region', { name: 'Your cart is empty' });
+    await expect(empty.getByRole('heading', { level: 2 })).toBeVisible();
+    await expect(
+      empty.getByText('Add pieces you love to continue.'),
+    ).toBeVisible();
+    const continueShopping = empty.getByRole('link', {
+      name: 'Continue shopping',
+    });
+    for (const width of [360, 390, 430]) {
+      await page.setViewportSize({ width, height: 800 });
+      await expect(continueShopping).toBeInViewport({ ratio: 1 });
+      const content = (await page.locator('main').boundingBox())!;
+      const footer = (await page.locator('.site-footer').boundingBox())!;
+      expect(footer.y - content.y - content.height).toBeLessThanOrEqual(32);
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+      ).toBe(width);
+    }
+    await expect(
+      page.locator('main').getByRole('link', { name: 'Orders', exact: true }),
+    ).toHaveCount(0);
+    await continueShopping.click();
+    await expect(page).toHaveURL(base + '/collections');
+    await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto(`${base}/product/demo-shirt`);
     await page
       .getByRole('button', { name: 'Add to cart', exact: true })
@@ -331,6 +354,13 @@ test('cart, delivery selection and review create an immutable unpaid order in EN
     await expect(page.locator('[data-order-status]')).toHaveText('Dibatalkan');
     await page.locator('.header-cart').click();
     await expect(page.locator('main h1')).toHaveText('Keranjang');
+    await expect(
+      page.getByRole('heading', { name: 'Keranjang Anda kosong' }),
+    ).toBeVisible();
+    await expect(page.locator('.cart-empty a')).toHaveAttribute(
+      'href',
+      '/id/koleksi',
+    );
     await page.goto(`${base}/id/produk/demo-shirt`);
     await expect(
       page.getByRole('button', { name: 'Tambah ke keranjang' }),
