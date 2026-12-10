@@ -80,9 +80,11 @@ const modes = {
         'test',
         '--',
         '--maxWorkers=1',
+        'tests/category-localization.test.ts',
         'tests/catalog.test.ts',
         'tests/catalog-operations.test.ts',
         'tests/storefront-events.test.ts',
+        'tests/storefront-navigation.test.ts',
       ],
     ],
     [

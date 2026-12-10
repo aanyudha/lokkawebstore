@@ -156,8 +156,10 @@ export function databaseError(error: unknown, generatedSlug?: string): never {
           cause,
         );
       if (
-        table === 'product_translations' &&
-        constraint === 'product_translations_locale_slug_idx'
+        (table === 'product_translations' &&
+          constraint === 'product_translations_locale_slug_idx') ||
+        (table === 'category_translations' &&
+          constraint === 'category_translations_locale_slug_idx')
       )
         throw new FormError(
           'slug',

@@ -1,5 +1,5 @@
 import { isOperationalVariant } from './sellability.js';
-import { and, asc, count, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, inArray, or, sql } from 'drizzle-orm';
 import type { Database } from '../../db/client.js';
 import {
   categories,
@@ -26,6 +26,7 @@ import {
 import type { CatalogImageStorage } from './storage.js';
 import { primaryProductImage, presentProductImage } from './presentation.js';
 import { supportedLocaleCodes } from '../../i18n/index.js';
+import { categoryWriteLock } from './category-localization.js';
 
 export function createCatalog(
   db:
@@ -490,9 +491,13 @@ export function createCatalog(
       try {
         return await db.transaction(async (tx) => {
           // Serialize hierarchy writes, including an empty table, to prevent concurrent cycles.
-          await tx.execute(sql`SELECT pg_advisory_xact_lock(724011)`);
+          await tx.execute(categoryWriteLock);
           const all = await tx.select().from(categories);
-          if (categoryId && !all.some((c) => c.id === id(categoryId)))
+          const existingId = categoryId ? id(categoryId) : undefined;
+          const previous = categoryId
+            ? all.find((c) => c.id === existingId)
+            : undefined;
+          if (categoryId && !previous)
             throw new FormError('id', 'Kategori tidak ditemukan.');
           const seen = new Set(categoryId ? [categoryId] : []);
           let cursor = parentId;
@@ -518,7 +523,52 @@ export function createCatalog(
                 .where(eq(categories.id, categoryId))
                 .returning()
             : await tx.insert(categories).values(values).returning();
-          return row!;
+          const saved = row!;
+          if (!previous) {
+            await tx.insert(categoryTranslations).values(
+              supportedLocaleCodes.map((locale) => ({
+                categoryId: saved.id,
+                locale,
+                name: saved.name,
+                slug: saved.slug,
+                shortDescription: saved.shortDescription,
+                seoTitle: saved.seoTitle,
+                seoDescription: saved.seoDescription,
+                updatedAt: saved.updatedAt,
+              })),
+            );
+          } else {
+            const changedFields = (
+              [
+                'name',
+                'slug',
+                'shortDescription',
+                'seoTitle',
+                'seoDescription',
+              ] as const
+            ).filter((field) => saved[field] !== previous[field]);
+            if (changedFields.length) {
+              // Compare each field to the previous base, including null text.
+              const matches = (field: (typeof changedFields)[number]) =>
+                sql`${categoryTranslations[field]} is not distinct from ${previous[field]}`;
+              const fallbackValues = Object.fromEntries(
+                changedFields.map((field) => [
+                  field,
+                  sql`case when ${matches(field)} then ${saved[field]} else ${categoryTranslations[field]} end`,
+                ]),
+              );
+              await tx
+                .update(categoryTranslations)
+                .set({ ...fallbackValues, updatedAt: saved.updatedAt })
+                .where(
+                  and(
+                    eq(categoryTranslations.categoryId, saved.id),
+                    or(...changedFields.map(matches)),
+                  ),
+                );
+            }
+          }
+          return saved;
         });
       } catch (error) {
         return databaseError(error);

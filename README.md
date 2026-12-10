@@ -111,11 +111,22 @@ Production accepts only the public origin from `APP_URL` and ignores `DEV_ALLOWE
 
 **Storefront events.** In Back Office, open Marketing → Events & Announcements. Create a draft, save both languages and the WIB schedule, and publish when ready. Event dates and announcement dates are separate. Upload campaign assets on the draft before enabling a campaign that uses them. Images are optimized to WebP with private originals. MP4 campaigns are normalized to silent H.264 and require `ffmpeg` and `ffprobe` on `PATH` for direct Fastify deployments. The Docker runtime installs them. The event media directory is `events/` inside `CATALOG_STORAGE_ROOT` and belongs in the same private media backup. This feature requires migration `0018_storefront_events`.
 
-1. **Categories:** create a category, optional parent, description, SEO text and sort order. Active categories appear publicly; hidden categories do not. Cycles are rejected. Slugs generate when blank; retain existing slugs to preserve established URLs.
+1. **Categories:** create a category, optional parent, description, SEO text and sort order. New categories get fallback copies in each supported locale. Active categories with a translation appear publicly in that locale. Cycles are rejected. Slugs generate when blank. Retain existing slugs to preserve established URLs.
 2. **Products:** create draft details, choose a category, save, then add variants and images. Vendor is always LOKKA. Set active when ready; archived/draft products are hidden publicly. Featured is an optional truthful label.
 3. **Variants:** use a human-readable name (e.g. Ivory / M), unique SKU, whole-Rupiah price (e.g. 695000), optional compare-at price, positive gram weight and nonnegative whole stock. Inactive variants are hidden publicly. Sort order controls presentation. No option engine is implemented.
 4. **Inventory:** /admin/inventory edits absolute quantities. LOW_STOCK_THRESHOLD defaults to 5. There are no reservations or order deductions yet.
 5. **Images:** upload JPEG, PNG or WebP from the product editor, up to five per request and 20/product, 10 MiB each. Files must decode as static images under 40 megapixels. Set alt text, order and primary image. Deleting the primary promotes another. File inputs must be selected again after failed uploads.
+
+To repair missing category translations, select the intended database with `DATABASE_URL` and preview the counts before applying:
+
+```powershell
+npm.cmd run catalog:repair-category-translations
+npm.cmd run catalog:repair-category-translations -- --apply
+```
+
+The command prints `missing`, `inserted`, and `remaining` locale-row counts. Apply fills missing locales with base values and preserves existing translations. A slug used by another category in that locale stays reserved. Apply exits nonzero if any locale rows remain missing. Once repair is complete, rerunning it reports zero changes.
+
+In a production build with runtime dependencies only, use `node dist/db/repair-category-translations.js` with the same optional `--apply` flag.
 
 CatalogImageStorage currently persists WebP derivatives under CATALOG_STORAGE_ROOT (default storage/uploads/catalog). The directory must remain private and application-writable; uploads are Git-ignored. Derivatives fit 400/800/1600 pixel bounds, preserve aspect ratio, never upscale, and strip metadata. Originals are discarded. Back up media with PostgreSQL. Active images are served through /media/catalog; draft previews require admin authentication. A future S3 adapter is possible.
 

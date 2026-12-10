@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { buildApp } from '../../src/app.js';
 import { readEnv } from '../../src/config/env.js';
-import { vendors } from '../../src/db/schema/index.js';
+import { categories, vendors } from '../../src/db/schema/index.js';
 import { createCatalog } from '../../src/modules/catalog/service.js';
 import { LocalCatalogImageStorage } from '../../src/modules/catalog/storage.js';
 import { commercialDatabase } from '../helpers/commercial-database.js';
@@ -44,15 +44,7 @@ test('collection categories use localized links and scroll within the navigation
       slug: 'top',
       status: 'active',
       sortOrder: '0',
-    });
-    await catalog.saveCategoryTranslation(category.id, 'en', {
-      name: 'TOP',
-      slug: 'top',
       shortDescription: 'Tops from the LOKKA collection.',
-    });
-    await catalog.saveCategoryTranslation(category.id, 'id', {
-      name: 'Atasan',
-      slug: 'atasan',
     });
     const productForm = {
       name: 'Arunika',
@@ -94,6 +86,19 @@ test('collection categories use localized links and scroll within the navigation
       'href',
       url + '/category/top',
     );
+    const localized = page.getByRole('navigation', { name: 'Kategori produk' });
+    await page.goto(url + '/id/koleksi');
+    await expect(localized.getByRole('link')).toHaveText(['Semua', 'TOP']);
+    await localized.getByRole('link', { name: 'TOP', exact: true }).click();
+    await expect(page).toHaveURL(url + '/id/kategori/top');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('TOP');
+    await expect(arunika).toBeVisible();
+
+    await catalog.saveCategoryTranslation(category.id, 'id', {
+      name: 'ATASAN',
+      slug: 'atasan',
+    });
+    await page.goto(url + '/category/top');
     await expect(
       page.locator('link[rel="alternate"][hreflang="id-ID"]'),
     ).toHaveAttribute('href', url + '/id/kategori/atasan');
@@ -102,19 +107,18 @@ test('collection categories use localized links and scroll within the navigation
       .getByRole('link', { name: 'ID', exact: true })
       .click();
     await expect(page).toHaveURL(url + '/id/kategori/atasan');
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Atasan');
-    const localized = page.getByRole('navigation', { name: 'Kategori produk' });
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('ATASAN');
     await expect(
-      localized.getByRole('link', { name: 'Atasan' }),
+      localized.getByRole('link', { name: 'ATASAN' }),
     ).toHaveAttribute('aria-current', 'page');
     const semua = localized.getByRole('link', { name: 'Semua' });
     await semua.click();
     await expect(page).toHaveURL(url + '/id/koleksi');
     await expect(semua).toHaveAttribute('aria-current', 'page');
-    await localized.getByRole('link', { name: 'Atasan' }).click();
+    await localized.getByRole('link', { name: 'ATASAN' }).click();
     await expect(page).toHaveURL(url + '/id/kategori/atasan');
     await expect(
-      page.locator('.main-nav').getByRole('link', { name: 'Atasan' }),
+      page.locator('.main-nav').getByRole('link', { name: 'ATASAN' }),
     ).toHaveAttribute('href', '/id/kategori/atasan');
 
     await page.goto(url + '/category/top');
@@ -133,19 +137,18 @@ test('collection categories use localized links and scroll within the navigation
       ['Hidden category', 'hidden-category', '0', 'hidden', ''],
       ['Nested category', 'nested-category', '0', 'active', category.id],
     ] as const) {
-      const item = await catalog.saveCategory({
+      await catalog.saveCategory({
         name,
         slug,
         status,
         sortOrder,
         parentId,
       });
-      await catalog.saveCategoryTranslation(item.id, 'en', { name, slug });
     }
-    await catalog.saveCategory({
+    await fixture.database.db.insert(categories).values({
       name: 'Untranslated category',
+      slug: 'untranslated-category',
       status: 'active',
-      sortOrder: '0',
     });
 
     const expected = [
