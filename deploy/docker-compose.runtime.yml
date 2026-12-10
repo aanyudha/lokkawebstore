@@ -42,6 +42,7 @@ services:
       LOG_LEVEL: ${LOG_LEVEL:-info}
       LOW_STOCK_THRESHOLD: ${LOW_STOCK_THRESHOLD:-5}
       CATALOG_STORAGE_ROOT: ${CATALOG_STORAGE_ROOT:-storage/uploads/catalog}
+      DEEPL_API_KEY: ${DEEPL_API_KEY:-}
       EMAIL_PROVIDER:
       SMTP_HOST:
       SMTP_PORT:

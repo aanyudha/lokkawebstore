@@ -254,7 +254,9 @@ test('product editor protects independent changes and keeps their save actions l
     );
 
     await variantName.fill('Discarded variant');
-    await details.getByLabel('Short description').fill('Saved product details');
+    await details
+      .getByLabel('Short description', { exact: true })
+      .fill('Saved product details');
     await saveDetails.click();
     await discard.click();
     await expect(page).toHaveURL(editUrl + '?saved=details');

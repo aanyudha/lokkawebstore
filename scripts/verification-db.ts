@@ -90,6 +90,7 @@ export function verificationEnv(
     PGDATABASE: name,
     // Dotenv treats any nonempty override string as true.
     DOTENV_CONFIG_OVERRIDE: '',
+    DEEPL_API_KEY: '',
     PAYMENT_PROVIDER: 'disabled',
     EMAIL_PROVIDER: 'console',
     SMTP_HOST: '',

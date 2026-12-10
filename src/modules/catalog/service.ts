@@ -1,5 +1,15 @@
 import { isOperationalVariant } from './sellability.js';
-import { and, asc, count, desc, eq, inArray, or, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  inArray,
+  notInArray,
+  or,
+  sql,
+} from 'drizzle-orm';
 import type { Database } from '../../db/client.js';
 import {
   categories,
@@ -27,11 +37,39 @@ import type { CatalogImageStorage } from './storage.js';
 import { primaryProductImage, presentProductImage } from './presentation.js';
 import { supportedLocaleCodes } from '../../i18n/index.js';
 import { categoryWriteLock } from './category-localization.js';
+import {
+  contentValues,
+  readBilingualContent,
+  readProductContent,
+} from './product-content-input.js';
+
+type CatalogDatabase =
+  Database['db'] | Parameters<Parameters<Database['db']['transaction']>[0]>[0];
+
+async function upsertProductTranslation(
+  db: CatalogDatabase,
+  productId: string,
+  locale: string,
+  values: ReturnType<typeof contentValues>,
+  replace = true,
+) {
+  const content = { ...values, updatedAt: new Date() };
+  const insert = db
+    .insert(productTranslations)
+    .values({ productId, locale, ...content });
+  const [saved] = await (
+    replace
+      ? insert.onConflictDoUpdate({
+          target: [productTranslations.productId, productTranslations.locale],
+          set: content,
+        })
+      : insert
+  ).returning();
+  return saved!;
+}
 
 export function createCatalog(
-  db:
-    | Database['db']
-    | Parameters<Parameters<Database['db']['transaction']>[0]>[0],
+  db: CatalogDatabase,
   storage: CatalogImageStorage,
 ) {
   async function vendorId() {
@@ -184,42 +222,11 @@ export function createCatalog(
     if (!supportedLocaleCodes.includes(locale as never))
       throw new FormError('locale', 'Locale tidak valid.');
     await product(productId);
-    const name = textField(form, 'name', 200, true);
-    const localeSlug = slug(form, name);
-    const values = {
-      productId,
-      locale,
-      name,
-      slug: localeSlug,
-      shortDescription: textField(form, 'shortDescription', 500) || null,
-      description: textField(form, 'description', 20000) || null,
-      seoTitle: textField(form, 'seoTitle', 150) || null,
-      seoDescription: textField(form, 'seoDescription', 320) || null,
-      updatedAt: new Date(),
-    };
+    const values = contentValues(readProductContent(form));
     try {
-      const existing = await productTranslationFor(productId, locale);
-      if (existing) {
-        const [row] = await db
-          .update(productTranslations)
-          .set(values)
-          .where(eq(productTranslations.id, existing.id))
-          .returning();
-        return row!;
-      }
-      const [row] = await db
-        .insert(productTranslations)
-        .values(values)
-        .returning();
-      return row!;
+      return await upsertProductTranslation(db, productId, locale, values);
     } catch (error) {
-      if (error instanceof Error && 'code' in error && error.code === '23505') {
-        throw new FormError(
-          'slug',
-          `Slug "${localeSlug}" already used for locale "${locale}". Use a unique slug.`,
-        );
-      }
-      throw error;
+      return databaseError(error);
     }
   }
 
@@ -576,7 +583,11 @@ export function createCatalog(
     },
     async saveProduct(form: Form, productId?: string) {
       const existing = productId ? await product(productId) : null;
-      const name = textField(form, 'name', 200, true);
+      const sourceContent = contentValues(readProductContent(form));
+      const bilingual = readBilingualContent(form);
+      const approvedLocales = bilingual
+        ? [bilingual.source, bilingual.target]
+        : [];
       const categoryId = textField(form, 'categoryId')
         ? id(form.categoryId, 'categoryId')
         : null;
@@ -589,14 +600,9 @@ export function createCatalog(
       const values = {
         vendorId: await vendorId(),
         categoryId,
-        name,
-        slug: slug(form, name),
-        shortDescription: textField(form, 'shortDescription', 500) || null,
-        description: textField(form, 'description', 20000) || null,
+        ...sourceContent,
         status,
         featured: form.featured === 'on',
-        seoTitle: textField(form, 'seoTitle', 150) || null,
-        seoDescription: textField(form, 'seoDescription', 320) || null,
         publishedAt:
           existing?.publishedAt ?? (status === 'active' ? new Date() : null),
         updatedAt: new Date(),
@@ -655,10 +661,22 @@ export function createCatalog(
                 seoDescription: copied('seoDescription'),
                 updatedAt: new Date(),
               })
-              .where(eq(productTranslations.productId, row!.id));
+              .where(
+                and(
+                  eq(productTranslations.productId, row!.id),
+                  bilingual
+                    ? notInArray(productTranslations.locale, approvedLocales)
+                    : undefined,
+                ),
+              );
           }
           if (!productId) {
             for (const locale of supportedLocaleCodes) {
+              if (
+                bilingual &&
+                (locale === bilingual.source || locale === bilingual.target)
+              )
+                continue;
               const [existingTranslation] = await tx
                 .select()
                 .from(productTranslations)
@@ -683,9 +701,70 @@ export function createCatalog(
               }
             }
           }
+          if (bilingual) {
+            const current = await tx
+              .select()
+              .from(productTranslations)
+              .where(
+                and(
+                  eq(productTranslations.productId, row!.id),
+                  inArray(productTranslations.locale, approvedLocales),
+                ),
+              )
+              .for('update');
+            const savedSource = current.find(
+              (translation) => translation.locale === bilingual.source,
+            );
+            const savedTarget = current.find(
+              (translation) => translation.locale === bilingual.target,
+            );
+            if (
+              (savedSource?.updatedAt.toISOString() ?? '') !==
+                bilingual.sourceRevision ||
+              (savedTarget?.updatedAt.toISOString() ?? '') !==
+                bilingual.targetRevision
+            )
+              throw new FormError(
+                'contentSource',
+                'A saved translation changed while this editor was open. Copy your draft before reloading to review the latest version.',
+              );
+
+            // An unchanged base slug must not replace an independent source URL.
+            const sourceSlug =
+              previous?.slug === sourceContent.slug
+                ? (savedSource?.slug ?? sourceContent.slug)
+                : sourceContent.slug;
+            await upsertProductTranslation(
+              tx,
+              row!.id,
+              bilingual.source,
+              { ...sourceContent, slug: sourceSlug },
+              !!savedSource,
+            );
+            try {
+              await upsertProductTranslation(
+                tx,
+                row!.id,
+                bilingual.target,
+                bilingual.content,
+                !!savedTarget,
+              );
+            } catch (error) {
+              try {
+                databaseError(error);
+              } catch (mapped) {
+                if (mapped instanceof FormError && mapped.field === 'slug')
+                  throw new FormError('translation-slug', mapped.message, {
+                    cause: error,
+                  });
+                throw mapped;
+              }
+            }
+          }
           return row!;
         });
       } catch (error) {
+        if (error instanceof FormError) throw error;
         return databaseError(
           error,
           textField(form, 'slug', 150) ? undefined : values.slug,

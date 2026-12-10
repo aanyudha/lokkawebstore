@@ -2,8 +2,14 @@ function formState(form: HTMLFormElement) {
   const values = [];
   for (const field of Array.from(form.elements)) {
     if (
+      field.hasAttribute('data-ignore-dirty') ||
+      (field.hasAttribute('data-translation-field') &&
+        !form.querySelector<HTMLInputElement>('[data-content-source]')?.value)
+    )
+      continue;
+    if (
       field instanceof HTMLInputElement &&
-      field.type !== 'hidden' &&
+      (field.type !== 'hidden' || field.hasAttribute('data-track-dirty')) &&
       field.type !== 'file'
     ) {
       if (field.type === 'checkbox' || field.type === 'radio') {
@@ -70,7 +76,10 @@ export function protectProductEditor(editor: HTMLElement) {
           ? `${count} ${count === 1 ? 'image' : 'images'} selected · Not uploaded yet`
           : '';
     }
-    const changed = count > 0 || baseline.get(form) !== formState(form);
+    const changed =
+      count > 0 ||
+      form.hasAttribute('data-editor-unsaved') ||
+      baseline.get(form) !== formState(form);
     if (changed) dirty.add(form);
     else dirty.delete(form);
     form.querySelector<HTMLElement>('[data-editor-dirty]')!.hidden = !changed;

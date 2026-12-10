@@ -1,0 +1,56 @@
+<% const submittedSource = ['en', 'id'].includes(values.contentSource) ? values.contentSource : '';
+const fields = [
+  ['name', 'Translated name', 200], ['slug', 'Translated slug', 150],
+  ['shortDescription', 'Translated short description', 500, 3],
+  ['description', 'Translated full description', 20000, 7],
+  ['seoTitle', 'Translated SEO title', 150],
+  ['seoDescription', 'Translated SEO description', 320, 3],
+]; %>
+<div class="product-content-translation" data-product-translation
+  data-product-id="<%= values.id || '' %>"
+  data-saved-slug="<%= baseSlug || '' %>" data-saved-status="<%= baseStatus || '' %>"
+  data-translations="<%= JSON.stringify(savedTranslations) %>"
+  data-base-content="<%= JSON.stringify(baseContent) %>">
+  <h3>Product content language</h3>
+  <div class="product-content-language">
+    <div class="admin-field">
+      <label for="product-contentSource">Source language</label>
+      <select id="product-contentSource" data-content-language data-ignore-dirty
+        <% if (productError?.field === 'contentSource') { %>aria-invalid="true" aria-describedby="product-contentSource-error" data-field-error-target<% } %>>
+        <option value="" <%= submittedSource ? '' : 'selected' %>>Detect automatically</option>
+        <option value="en" <%= submittedSource === 'en' ? 'selected' : '' %>>English</option>
+        <option value="id" <%= submittedSource === 'id' ? 'selected' : '' %>>Bahasa Indonesia</option>
+      </select>
+      <%- inlineError('contentSource') %>
+      <small data-content-indicator aria-live="polite"></small>
+    </div>
+    <button type="button" class="secondary" data-generate-content disabled>Generate other language</button>
+  </div>
+  <p class="admin-note" data-generation-status aria-live="polite"></p>
+  <p class="admin-alert--warning" data-url-warning aria-live="polite" hidden></p>
+  <input type="hidden" name="contentSource" value="<%= submittedSource %>" data-content-source data-track-dirty />
+  <input type="hidden" name="sourceRevision" value="<%= values.sourceRevision || '' %>" />
+  <input type="hidden" name="targetRevision" value="<%= values.targetRevision || '' %>" />
+  <details class="product-content-version" data-content-version <%= submittedSource ? 'open' : '' %>>
+    <summary data-version-title>Edit other language</summary>
+    <p class="admin-note" data-version-note>Changes are saved with Product Details.</p>
+    <div class="admin-form-grid product-content-fields">
+      <% for (const [field, label, limit, rows] of fields) {
+        const key = 'translation-' + field;
+        const control = { id: 'product-' + key, message: productError?.field === key ? productError.message : null };
+        const value = values[key] || '';
+      %>
+      <div class="admin-field">
+        <label for="<%= control.id %>"><%= label %></label>
+        <% if (rows) { %>
+          <textarea <%- include('field-attributes.ejs', { control, name: key }) %> rows="<%= rows %>" maxlength="<%= limit %>" data-translation-field="<%= field %>" <%= submittedSource ? '' : 'disabled' %>>
+<%= value %></textarea>
+        <% } else { %>
+          <input <%- include('field-attributes.ejs', { control, name: key }) %> value="<%= value %>" maxlength="<%= limit %>" data-translation-field="<%= field %>" <%= submittedSource ? '' : 'disabled' %> />
+        <% } %>
+        <%- include('field-error.ejs', { control }) %>
+      </div>
+      <% } %>
+    </div>
+  </details>
+</div>

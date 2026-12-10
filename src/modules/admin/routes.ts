@@ -30,6 +30,9 @@ import { registerHomepageAdmin } from './homepage-routes.js';
 import type { HomepageHero } from '../storefront/hero.js';
 import { registerEventAdmin } from './event-routes.js';
 import type { StorefrontEvents } from '../storefront/events.js';
+import type { ProductTranslationGenerator } from '../catalog/product-translation-generator.js';
+import { productContentFields } from '../catalog/product-content.js';
+import { registerProductTranslationRoute } from './product-translation-route.js';
 
 const body = (request: FastifyRequest) => (request.body ?? {}) as Form;
 export async function registerAdmin(
@@ -40,6 +43,7 @@ export async function registerAdmin(
   storage: CatalogImageStorage,
   hero: HomepageHero,
   events: StorefrontEvents,
+  translationGenerator?: ProductTranslationGenerator,
 ) {
   const auth = createAuth(db);
   const operations = createCatalogOperations(db, storage);
@@ -304,6 +308,11 @@ export async function registerAdmin(
             return renderProducts(r, reply.code(422), error);
           }
         });
+        registerProductTranslationRoute(
+          protectedRoutes,
+          catalog,
+          translationGenerator,
+        );
         protectedRoutes.get('/products/new', async (request, reply) =>
           page(request, reply, 'product-form', {
             categories: await catalog.categoryList(),
@@ -325,6 +334,15 @@ export async function registerAdmin(
           const product = await catalog.product(productId);
           const related = await catalog.relations([productId]);
           const { saved } = request.query as { saved?: unknown };
+          const translations = (
+            await catalog.productTranslationsList(productId)
+          ).map((row) => ({
+            locale: row.locale,
+            revision: row.updatedAt.toISOString(),
+            ...Object.fromEntries(
+              productContentFields.map((field) => [field, row[field] ?? '']),
+            ),
+          }));
           return page(request, reply, 'product-form', {
             categories: await catalog.categoryList(),
             values: values ?? product,
@@ -333,6 +351,15 @@ export async function registerAdmin(
             error,
             productError: values ? error : null,
             variantValues,
+            translations,
+            savedProductContent: Object.fromEntries(
+              productContentFields.map((field) => [
+                field,
+                product[field] ?? '',
+              ]),
+            ),
+            savedProductSlug: product.slug,
+            savedProductStatus: product.status,
             saved: request.method === 'GET' ? saved : undefined,
           });
         };
@@ -344,6 +371,7 @@ export async function registerAdmin(
         for (const route of ['/products', '/products/:id'])
           protectedRoutes.post<{ Params: { id?: string } }>(
             route,
+            { bodyLimit: 512 * 1024 },
             async (request, reply) => {
               try {
                 const product = await catalog.saveProduct(

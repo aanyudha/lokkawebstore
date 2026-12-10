@@ -118,6 +118,7 @@ export function readEnv(source: NodeJS.ProcessEnv = process.env) {
     developmentOrigins,
     databaseUrl,
     appUrl,
+    deepLApiKey: source.DEEPL_API_KEY?.trim() || undefined,
     email: readEmailConfig(source, nodeEnv),
     doku,
     paymentMode,

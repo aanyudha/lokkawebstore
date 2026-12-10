@@ -38,6 +38,10 @@ import type { ImageSize } from './modules/catalog/storage.js';
 import { createStorefrontEvents } from './modules/storefront/events.js';
 import { createEventMedia } from './modules/storefront/event-media.js';
 import { registerStorefrontEvents } from './modules/storefront/event-public.js';
+import {
+  createDeepLProductTranslationGenerator,
+  type ProductTranslationGenerator,
+} from './modules/catalog/product-translation-generator.js';
 export async function buildApp(
   env: AppEnv,
   options: {
@@ -50,6 +54,7 @@ export async function buildApp(
     paymentFetch?: typeof fetch;
     shippingFetch?: typeof fetch;
     emailProvider?: EmailProvider;
+    productTranslationGenerator?: ProductTranslationGenerator;
   } = {},
 ) {
   const app = Fastify({
@@ -404,6 +409,10 @@ export async function buildApp(
         storage,
         hero!,
         events!,
+        options.productTranslationGenerator ??
+          (env.deepLApiKey
+            ? createDeepLProductTranslationGenerator(env.deepLApiKey)
+            : undefined),
       );
       await registerPos(app, database.db, env, storage);
     }

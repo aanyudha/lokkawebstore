@@ -2,6 +2,7 @@ import './styles/admin.css';
 import './styles/investor-report.css';
 import './styles/event-campaign.css';
 import { protectProductEditor } from './product-editor.js';
+import { setupProductContentTranslation } from './product-content-translation.js';
 
 document.documentElement.dataset.assets = 'ready';
 const eventEditor = document.querySelector<HTMLFormElement>(
@@ -196,7 +197,10 @@ for (const state of document.querySelectorAll<HTMLSelectElement>(
 const productEditor = document.querySelector<HTMLElement>(
   '[data-product-editor]',
 );
-if (productEditor) protectProductEditor(productEditor);
+if (productEditor) {
+  setupProductContentTranslation(productEditor);
+  protectProductEditor(productEditor);
+}
 
 for (const button of document.querySelectorAll<HTMLButtonElement>(
   '[data-print-report]',
