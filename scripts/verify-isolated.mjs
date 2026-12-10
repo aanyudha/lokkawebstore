@@ -96,6 +96,7 @@ const modes = {
         '--',
         'tests/browser/catalog.spec.ts',
         'tests/browser/catalog-operations.spec.ts',
+        'tests/browser/category-content-translation.spec.ts',
         'tests/browser/collection-categories.spec.ts',
         'tests/browser/product-content-translation.spec.ts',
         'tests/browser/product-editor.spec.ts',

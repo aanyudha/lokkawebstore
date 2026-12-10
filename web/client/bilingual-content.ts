@@ -2,7 +2,8 @@ import {
   detectContentLanguage,
   otherContentLanguage,
   productContentFields,
-  productTextFields,
+  categoryContentFields,
+  type CategoryContent,
   type ProductContent,
   type ProductContentField,
   type ProductContentLanguage,
@@ -10,22 +11,29 @@ import {
 
 const names = { en: 'English', id: 'Bahasa Indonesia' };
 const directions = { en: 'English', id: 'Indonesian' };
-const failure =
-  'Translation could not be generated. Your product content has not been changed.';
 type TextInput = HTMLInputElement | HTMLTextAreaElement;
-type SavedContent = ProductContent & {
+type EditorContent = CategoryContent &
+  Partial<Pick<ProductContent, 'description'>>;
+type SavedContent = EditorContent & {
   locale: ProductContentLanguage;
   revision: string;
 };
 
-export function setupProductContentTranslation(editor: HTMLElement) {
+export function setupBilingualContent(editor: HTMLElement) {
   const translation = editor.querySelector<HTMLElement>(
-    '[data-product-translation]',
+    '[data-content-translation]',
   );
   const detailsForm = translation?.closest('form');
   if (!translation || !detailsForm) return;
   const root = translation;
   const form = detailsForm;
+  const kind =
+    root.dataset.contentTranslation === 'category' ? 'category' : 'product';
+  const isCategory = kind === 'category';
+  const fields = isCategory ? categoryContentFields : productContentFields;
+  const saveLabel = isCategory ? 'Save category' : 'Save Product Details';
+  const contentLabel = isCategory ? 'Category content' : 'Product Details';
+  const failure = `Translation could not be generated. Your ${kind} content has not been changed.`;
   const select = root.querySelector<HTMLSelectElement>(
     '[data-content-language]',
   )!;
@@ -55,7 +63,7 @@ export function setupProductContentTranslation(editor: HTMLElement) {
     '[data-regenerate-dialog]',
   )!;
   const saved = JSON.parse(root.dataset.translations!) as SavedContent[];
-  const sourceFields = productContentFields.map(
+  const sourceFields = fields.map(
     (key) => form.elements.namedItem(key) as TextInput,
   );
   const targetFields = [
@@ -67,16 +75,16 @@ export function setupProductContentTranslation(editor: HTMLElement) {
   const sourceValues = () =>
     Object.fromEntries(
       sourceFields.map((field) => [field.name, field.value]),
-    ) as ProductContent;
+    ) as EditorContent;
   const targetValues = () =>
     Object.fromEntries(
       targetFields.map((field) => [
         field.dataset.translationField,
         field.value,
       ]),
-    ) as ProductContent;
+    ) as EditorContent;
   const initial =
-    (JSON.parse(root.dataset.baseContent!) as ProductContent | null) ??
+    (JSON.parse(root.dataset.baseContent!) as EditorContent | null) ??
     sourceValues();
   let displayed: ProductContentLanguage | undefined;
   let running = false;
@@ -122,8 +130,7 @@ export function setupProductContentTranslation(editor: HTMLElement) {
     const target = source && otherContentLanguage(source);
     const savedTarget = target && savedFor(target);
     const existingVersion =
-      savedTarget &&
-      productContentFields.some((key) => savedTarget[key] !== initial[key]);
+      savedTarget && fields.some((key) => savedTarget[key] !== initial[key]);
     indicator.textContent = source
       ? select.value
         ? `Source: ${names[source]}`
@@ -136,19 +143,21 @@ export function setupProductContentTranslation(editor: HTMLElement) {
         : `${generated || existingVersion ? 'Regenerate' : 'Generate'} ${directions[target]}`
       : 'Generate other language';
     heading.textContent = target
-      ? `${names[target]} version${savedTarget && !approvedSource.value ? ' · Edit' : ''}`
+      ? `${names[target]} version${isCategory && generated ? ' · Generated' : savedTarget && !approvedSource.value ? ' · Edit' : ''}`
       : 'Edit other language';
     versionNote.textContent =
       source && generated
-        ? `Generated from ${names[source]}. Review before saving Product Details.`
+        ? `Generated from ${names[source]}. Review before saving.`
         : source
-          ? `Product Details are the ${names[source]} source. Save Product Details to apply changes.`
+          ? `Source version: ${names[source]}. Use ${saveLabel} to apply changes.`
           : '';
 
     if (!approvedSource.value && target !== displayed) {
       for (const field of targetFields)
         field.value = savedTarget
-          ? savedTarget[field.dataset.translationField as ProductContentField]
+          ? (savedTarget[
+              field.dataset.translationField as ProductContentField
+            ] ?? '')
           : '';
     }
     displayed = target || undefined;
@@ -164,7 +173,7 @@ export function setupProductContentTranslation(editor: HTMLElement) {
     urlWarning.hidden = !published || !(changedTargetSlug || changedBaseSlug);
     urlWarning.textContent = urlWarning.hidden
       ? ''
-      : 'Saving this slug change will change an existing public product URL.';
+      : `Saving this slug change will change an existing public ${kind} URL.`;
   }
 
   if (approvedSource.value) arm(approvedSource.value as ProductContentLanguage);
@@ -221,15 +230,17 @@ export function setupProductContentTranslation(editor: HTMLElement) {
     );
     if (!savedSource) return;
     const values = sourceValues();
-    const replacing = productTextFields.some(
+    const replacing = fields.some(
       (key) =>
-        savedSource[key] !== initial[key] && savedSource[key] !== values[key],
+        key !== 'slug' &&
+        savedSource[key] !== initial[key] &&
+        savedSource[key] !== values[key],
     );
     const signature = JSON.stringify([approvedSource.value, values]);
     if (!replacing || confirmedSource === signature) return;
     if (
       window.confirm(
-        `Saving will replace independently edited ${names[savedSource.locale]} source text with the Product Details above. Continue?`,
+        `Saving will replace independently edited ${names[savedSource.locale]} source text with the ${contentLabel} above. Continue?`,
       )
     ) {
       confirmedSource = signature;
@@ -248,16 +259,19 @@ export function setupProductContentTranslation(editor: HTMLElement) {
     status.textContent = '';
     refresh();
     try {
-      const response = await fetch('/admin/products/translation-draft', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          ...values,
-          csrf,
-          sourceLanguage: source,
-          productId: root.dataset.productId,
-        }),
-      });
+      const response = await fetch(
+        `/admin/${isCategory ? 'categories' : 'products'}/translation-draft`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            ...values,
+            csrf,
+            sourceLanguage: source,
+            [kind + 'Id']: root.dataset.recordId,
+          }),
+        },
+      );
       if (!response.ok) {
         const result = (await response.json().catch(() => null)) as {
           message?: string;
@@ -268,21 +282,21 @@ export function setupProductContentTranslation(editor: HTMLElement) {
             : failure;
         return;
       }
-      const result: { content: ProductContent } = await response.json();
+      const result: { content: EditorContent } = await response.json();
       if (
         sourceLanguage() !== source ||
         JSON.stringify(values) !== JSON.stringify(sourceValues()) ||
         previousTarget !== approvedSource.value ||
         JSON.stringify(before) !== JSON.stringify(targetValues())
       ) {
-        status.textContent =
-          'Product content changed during generation. Generate again to review the latest version.';
+        status.textContent = `The ${kind} content changed during generation. Generate again to review the latest version.`;
         return;
       }
       arm(source);
       for (const field of targetFields) {
         const key = field.dataset.translationField as ProductContentField;
-        if (key !== 'slug' || !editedSlug) field.value = result.content[key];
+        if (key !== 'slug' || !editedSlug)
+          field.value = result.content[key] ?? '';
       }
       generated = true;
       draft.open = true;
@@ -300,9 +314,20 @@ export function setupProductContentTranslation(editor: HTMLElement) {
     const source = sourceLanguage();
     if (!source) return;
     const target = otherContentLanguage(source);
-    if (savedFor(target) || approvedSource.value) {
+    const savedTarget = savedFor(target);
+    if (savedTarget || approvedSource.value) {
+      const publicUrl =
+        isCategory && savedTarget && root.dataset.savedStatus === 'active';
+      const urlNotice = publicUrl
+        ? !urlWarning.hidden
+          ? ' The draft contains a public URL change. Check its slug before saving.'
+          : ' Regeneration keeps the existing public category URL.'
+        : '';
       dialog.querySelector('[data-regenerate-message]')!.textContent =
-        `${names[target]} content already exists. Regenerating will replace the draft text. Review it before saving.`;
+        `${names[target]} ${isCategory ? 'category ' : ''}content already exists. Regenerating will replace the draft text. Review it before saving.${urlNotice}`;
+      if (isCategory)
+        dialog.querySelector('[data-regenerate-confirm]')!.textContent =
+          `Regenerate ${directions[target]}`;
       dialog.showModal();
     } else {
       void requestDraft();

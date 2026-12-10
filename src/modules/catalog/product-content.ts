@@ -22,6 +22,12 @@ export type ProductContentField = (typeof productContentFields)[number];
 export type ProductContentLanguage = 'en' | 'id';
 export type ProductText = Record<ProductTextField, string>;
 export type ProductContent = Record<ProductContentField, string>;
+export type ContentKind = 'product' | 'category';
+export type CategoryText = Omit<ProductText, 'description'>;
+export type CategoryContent = Omit<ProductContent, 'description'>;
+export const categoryContentFields = productContentFields.filter(
+  (field): field is keyof CategoryContent => field !== 'description',
+);
 
 export function otherContentLanguage(
   language: ProductContentLanguage,
@@ -30,12 +36,12 @@ export function otherContentLanguage(
 }
 
 const english = new Set(
-  'a an and the with for from this these made designed features fabric lightweight soft contemporary piece two relaxed shirt top dress skirt pants trousers jacket cotton woven fit your wear paired crafted blend silhouette lace long sleeve'.split(
+  'a an and the with for from this these made designed features fabric lightweight soft contemporary collection piece two relaxed shirt top dress skirt pants trousers jacket cotton woven fit your wear paired crafted blend silhouette lace long sleeve'.split(
     ' ',
   ),
 );
 const indonesian = new Set(
-  'yang dan dengan untuk dari ini tersebut dengan tanpa dibuat berbahan bahan bermotif motif perpaduan hangat atasan bawahan kemeja rok celana gaun potongan ringan nyaman halus cocok aksen lengan panjang pendek tampilan menampilkan'.split(
+  'yang dan dengan untuk dari ini tersebut tanpa dibuat berbahan bahan bermotif motif perpaduan hangat koleksi atasan bawahan kemeja rok celana gaun potongan ringan nyaman halus cocok aksen lengan panjang pendek tampilan menampilkan'.split(
     ' ',
   ),
 );

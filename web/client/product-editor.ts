@@ -33,12 +33,12 @@ const reviewLabels: Record<string, string> = {
   image: 'Go to image details',
 };
 
-export function protectProductEditor(editor: HTMLElement) {
+export function protectAdminEditor(editor: HTMLElement) {
   const dialog = editor.querySelector<HTMLDialogElement>(
     '[data-editor-dialog]',
-  )!;
-  const message = dialog.querySelector<HTMLElement>('#editor-warning-message')!;
-  const review = dialog.querySelector<HTMLElement>('[data-editor-review]')!;
+  );
+  const message = dialog?.querySelector<HTMLElement>('#editor-warning-message');
+  const review = dialog?.querySelector<HTMLElement>('[data-editor-review]');
   const upload = editor.querySelector<HTMLInputElement>(
     'input[type="file"][data-editor-focus]',
   );
@@ -105,7 +105,13 @@ export function protectProductEditor(editor: HTMLElement) {
     // Recheck the controls in case the browser autofilled them before submission.
     forms.forEach(refresh);
     const otherForms = forms.filter((item) => item !== form && dirty.has(item));
-    if (approved === form || !otherForms.length) {
+    if (
+      approved === form ||
+      !otherForms.length ||
+      !dialog ||
+      !message ||
+      !review
+    ) {
       userSelectedFiles = false;
       dirty.clear();
       window.removeEventListener('beforeunload', beforeUnload);
@@ -165,6 +171,7 @@ export function protectProductEditor(editor: HTMLElement) {
     review.querySelector('button')?.focus();
   });
 
+  if (!dialog) return;
   dialog
     .querySelector('[data-editor-cancel]')!
     .addEventListener('click', () => dialog.close());

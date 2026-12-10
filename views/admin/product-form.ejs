@@ -2,7 +2,7 @@
 const attrs = (name, help) => include("../partials/admin/field-attributes.ejs", {control: control(name, help), name});
 const inlineError = (name) => include("../partials/admin/field-error.ejs", {control: control(name)});
 const notice = typeof saved === 'undefined' ? null : saved; %>
-<div class="admin-content product-editor" data-product-editor>
+<div class="admin-content product-editor" data-admin-editor>
 
 <%- include('../partials/form-error.ejs') %>
 <section class="product-editor-section" aria-labelledby="product-details-heading">
@@ -77,11 +77,11 @@ const notice = typeof saved === 'undefined' ? null : saved; %>
 <%= values.seoDescription || '' %></textarea>
   <%- inlineError("seoDescription") %>
 </div>
-<%- include('../partials/admin/product-content-translation.ejs', { inlineError,
+<%- include('../partials/admin/bilingual-content.ejs', { kind: 'product', fieldError: productError,
   savedTranslations: typeof translations === 'undefined' ? [] : translations,
-  baseContent: typeof savedProductContent === 'undefined' ? null : savedProductContent,
-  baseSlug: typeof savedProductSlug === 'undefined' ? '' : savedProductSlug,
-  baseStatus: typeof savedProductStatus === 'undefined' ? '' : savedProductStatus,
+  baseContent: typeof baseContent === 'undefined' ? null : baseContent,
+  baseSlug: typeof baseSlug === 'undefined' ? '' : baseSlug,
+  baseStatus: typeof baseStatus === 'undefined' ? '' : baseStatus,
 }) %>
 <div class="product-editor-actions">
   <button>Save product details</button>
@@ -91,14 +91,6 @@ const notice = typeof saved === 'undefined' ? null : saved; %>
     : 'Save product details first. You can add variants and images afterward.' %></p>
 </div>
 </form>
-<dialog class="product-editor-dialog" aria-modal="true" aria-labelledby="product-regenerate-heading" data-regenerate-dialog>
-  <h2 id="product-regenerate-heading">Regenerate translation?</h2>
-  <p data-regenerate-message></p>
-  <div class="product-editor-actions">
-    <button type="button" class="secondary" data-regenerate-cancel autofocus>Cancel</button>
-    <button type="button" data-regenerate-confirm>Regenerate</button>
-  </div>
-</dialog>
 <% if (values.id) { %>
 <p><a href="/admin/products/<%= values.id %>/pricing">Product direct costs &amp; pricing analysis</a></p>
 <% if (values.status === 'active') { %>

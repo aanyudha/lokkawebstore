@@ -4,34 +4,41 @@ import {
   productTextFields,
   type ProductContentLanguage,
   type ProductText,
+  type CategoryText,
+  type ContentKind,
 } from './product-content.js';
 
-export interface ProductTranslationGenerator {
-  translateProductContent(
+type TranslationText = CategoryText & Partial<Pick<ProductText, 'description'>>;
+
+export interface ContentTranslationGenerator {
+  translateContent(
     source: ProductContentLanguage,
-    content: ProductText,
-  ): Promise<ProductText>;
+    content: TranslationText,
+    kind: ContentKind,
+  ): Promise<TranslationText>;
 }
 
-export function createDeepLProductTranslationGenerator(
+export function createDeepLContentTranslationGenerator(
   apiKey: string,
   transport = fetch,
-): ProductTranslationGenerator {
+): ContentTranslationGenerator {
   const host = apiKey.endsWith(':fx') ? 'api-free.deepl.com' : 'api.deepl.com';
   return {
-    async translateProductContent(source, content) {
+    async translateContent(source, content, kind) {
       const target = otherContentLanguage(source);
       const fields = productTextFields.filter(
         (field) =>
           content[field] &&
-          (field !== 'name' || hasLocalizedNameContent(content.name, source)),
+          (field !== 'name' ||
+            kind === 'category' ||
+            hasLocalizedNameContent(content.name, source)),
       );
       if (!fields.length) return { ...content };
       const request = JSON.stringify({
         text: fields.map((field) => content[field]),
         source_lang: source.toUpperCase(),
         target_lang: target === 'en' ? 'EN-US' : 'ID',
-        context: (content.shortDescription || content.description).slice(
+        context: (content.shortDescription || content.description || '').slice(
           0,
           500,
         ),

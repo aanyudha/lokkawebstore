@@ -1,43 +1,77 @@
-
-<div class="admin-content">
-
-<%- include('../partials/form-error.ejs') %>
-<form method="post" action="/admin/categories<%= values.id ? '/' + values.id : '' %>" class="form-stack admin-form-grid" aria-describedby="<%= error ? 'form-error' : '' %>">
-<input type="hidden" name="csrf" value="<%= csrf %>" />
-<label>Name<input name="name" required maxlength="150" value="<%= values.name || '' %>" />
-</label>
-<label>Slug<input name="slug" maxlength="150" value="<%= values.slug || '' %>" />
-<small>Automatic from name if empty. Keep slug for stable URLs.</small>
-</label>
-<label>Parent category<select name="parentId">
-<option value="">No parent</option>
-<% for (const category of categories) { if (category.id !== values.id) { %>
-<option value="<%= category.id %>" <%= values.parentId === category.id ? 'selected' : '' %>>
-<%= category.name %>
-</option>
-<% } } %>
-</select>
-</label>
-<label>Status<select name="status">
-<% for (const status of ['active','hidden']) { %>
-<option <%= values.status === status ? 'selected' : '' %>>
-<%= status %>
-</option>
-<% } %>
-</select>
-</label>
-<label>Sort order<input type="number" min="0" name="sortOrder" required value="<%= values.sortOrder ?? 0 %>" />
-</label>
-<label>Short description<textarea name="shortDescription" maxlength="500">
-<%= values.shortDescription || '' %>
-</textarea>
-</label>
-<label>SEO Title<input name="seoTitle" maxlength="150" value="<%= values.seoTitle || '' %>" />
-</label>
-<label>SEO Description<textarea name="seoDescription" maxlength="320">
-<%= values.seoDescription || '' %>
-</textarea>
-</label>
-<button>Save category</button>
-</form>
+<% const field = (name, help) => ({
+  id: 'category-' + name,
+  message: error?.field === name ? error.message : null,
+  help,
+});
+const attrs = (name, help) => include('../partials/admin/field-attributes.ejs', { name, control: field(name, help) });
+const inline = (name) => include('../partials/admin/field-error.ejs', { control: field(name) }); %>
+<div class="admin-content" data-admin-editor>
+  <%- include('../partials/form-error.ejs') %>
+  <form method="post" action="/admin/categories<%= values.id ? '/' + values.id : '' %>" class="form-stack admin-form-grid" aria-label="Category details"
+    data-editor-form="details" data-editor-label="Category details"
+    <% if (error) { %>aria-describedby="form-error"<% } %> <% if (values.contentSource) { %>data-editor-unsaved<% } %>>
+    <input type="hidden" name="csrf" value="<%= csrf %>" />
+    <div class="admin-field">
+      <label for="category-name">Name</label>
+      <input <%- attrs('name') %> required maxlength="150" value="<%= values.name || '' %>" />
+      <%- inline('name') %>
+    </div>
+    <div class="admin-field">
+      <label for="category-slug">Slug</label>
+      <input <%- attrs('slug', 'category-slug-help') %> maxlength="150" value="<%= values.slug || '' %>" />
+      <%- inline('slug') %>
+      <small id="category-slug-help">Automatic from name if empty. Keep slug for stable URLs.</small>
+    </div>
+    <div class="admin-field">
+      <label for="category-parentId">Parent category</label>
+      <select <%- attrs('parentId') %>>
+        <option value="">No parent</option>
+        <% for (const category of categories) { if (category.id !== values.id) { %>
+        <option value="<%= category.id %>" <%= values.parentId === category.id ? 'selected' : '' %>><%= category.name %></option>
+        <% } } %>
+      </select>
+      <%- inline('parentId') %>
+    </div>
+    <div class="admin-field">
+      <label for="category-status">Status</label>
+      <select <%- attrs('status') %>>
+        <% for (const status of ['active', 'hidden']) { %>
+        <option <%= values.status === status ? 'selected' : '' %>><%= status %></option>
+        <% } %>
+      </select>
+      <%- inline('status') %>
+    </div>
+    <div class="admin-field">
+      <label for="category-sortOrder">Sort order</label>
+      <input <%- attrs('sortOrder') %> type="number" min="0" required value="<%= values.sortOrder ?? 0 %>" />
+      <%- inline('sortOrder') %>
+    </div>
+    <div class="admin-field">
+      <label for="category-shortDescription">Short description</label>
+      <textarea <%- attrs('shortDescription') %> maxlength="500">
+<%= values.shortDescription || '' %></textarea>
+      <%- inline('shortDescription') %>
+    </div>
+    <div class="admin-field">
+      <label for="category-seoTitle">SEO Title</label>
+      <input <%- attrs('seoTitle') %> maxlength="150" value="<%= values.seoTitle || '' %>" />
+      <%- inline('seoTitle') %>
+    </div>
+    <div class="admin-field">
+      <label for="category-seoDescription">SEO Description</label>
+      <textarea <%- attrs('seoDescription') %> maxlength="320">
+<%= values.seoDescription || '' %></textarea>
+      <%- inline('seoDescription') %>
+    </div>
+    <%- include('../partials/admin/bilingual-content.ejs', { kind: 'category', fieldError: error,
+      savedTranslations: typeof translations === 'undefined' ? [] : translations,
+      baseContent: typeof baseContent === 'undefined' ? null : baseContent,
+      baseSlug: typeof baseSlug === 'undefined' ? '' : baseSlug,
+      baseStatus: typeof baseStatus === 'undefined' ? '' : baseStatus,
+    }) %>
+    <div class="product-editor-actions">
+      <button>Save category</button>
+      <small class="product-editor-dirty" data-editor-dirty hidden>Unsaved changes</small>
+    </div>
+  </form>
 </div>

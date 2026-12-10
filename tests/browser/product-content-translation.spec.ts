@@ -5,7 +5,7 @@ import { readEnv } from '../../src/config/env.js';
 import { products } from '../../src/db/schema/index.js';
 import { createCatalog } from '../../src/modules/catalog/service.js';
 import { LocalCatalogImageStorage } from '../../src/modules/catalog/storage.js';
-import type { ProductTranslationGenerator } from '../../src/modules/catalog/product-translation-generator.js';
+import type { ContentTranslationGenerator } from '../../src/modules/catalog/content-translation-generator.js';
 import { investorFixture } from '../helpers/investor-fixture.js';
 
 test('reviews both translation directions, protects existing content and saves atomically', async ({
@@ -28,8 +28,8 @@ test('reviews both translation directions, protects existing content and saves a
   let calls = 0;
   let fail = false;
   let imageKeys: string[] = [];
-  const generator: ProductTranslationGenerator = {
-    async translateProductContent(source, input) {
+  const generator: ContentTranslationGenerator = {
+    async translateContent(source, input) {
       calls++;
       if (fail) throw new Error('Provider failure with internal details');
       if (source === 'en')
@@ -48,7 +48,7 @@ test('reviews both translation directions, protects existing content and saves a
   const app = await buildApp(env, {
     database: { ...fixture.database, close: async () => {} },
     logger: false,
-    productTranslationGenerator: generator,
+    contentTranslationGenerator: generator,
   });
   const details = page.getByRole('form', {
     name: 'Product Details',

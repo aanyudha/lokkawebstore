@@ -1,8 +1,8 @@
 import './styles/admin.css';
 import './styles/investor-report.css';
 import './styles/event-campaign.css';
-import { protectProductEditor } from './product-editor.js';
-import { setupProductContentTranslation } from './product-content-translation.js';
+import { protectAdminEditor } from './product-editor.js';
+import { setupBilingualContent } from './bilingual-content.js';
 
 document.documentElement.dataset.assets = 'ready';
 const eventEditor = document.querySelector<HTMLFormElement>(
@@ -194,12 +194,12 @@ for (const state of document.querySelectorAll<HTMLSelectElement>(
     update();
   }
 }
-const productEditor = document.querySelector<HTMLElement>(
-  '[data-product-editor]',
+const contentEditor = document.querySelector<HTMLElement>(
+  '[data-admin-editor]',
 );
-if (productEditor) {
-  setupProductContentTranslation(productEditor);
-  protectProductEditor(productEditor);
+if (contentEditor) {
+  setupBilingualContent(contentEditor);
+  protectAdminEditor(contentEditor);
 }
 
 for (const button of document.querySelectorAll<HTMLButtonElement>(

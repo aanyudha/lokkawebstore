@@ -39,9 +39,9 @@ import { createStorefrontEvents } from './modules/storefront/events.js';
 import { createEventMedia } from './modules/storefront/event-media.js';
 import { registerStorefrontEvents } from './modules/storefront/event-public.js';
 import {
-  createDeepLProductTranslationGenerator,
-  type ProductTranslationGenerator,
-} from './modules/catalog/product-translation-generator.js';
+  createDeepLContentTranslationGenerator,
+  type ContentTranslationGenerator,
+} from './modules/catalog/content-translation-generator.js';
 export async function buildApp(
   env: AppEnv,
   options: {
@@ -54,7 +54,7 @@ export async function buildApp(
     paymentFetch?: typeof fetch;
     shippingFetch?: typeof fetch;
     emailProvider?: EmailProvider;
-    productTranslationGenerator?: ProductTranslationGenerator;
+    contentTranslationGenerator?: ContentTranslationGenerator;
   } = {},
 ) {
   const app = Fastify({
@@ -409,9 +409,9 @@ export async function buildApp(
         storage,
         hero!,
         events!,
-        options.productTranslationGenerator ??
+        options.contentTranslationGenerator ??
           (env.deepLApiKey
-            ? createDeepLProductTranslationGenerator(env.deepLApiKey)
+            ? createDeepLContentTranslationGenerator(env.deepLApiKey)
             : undefined),
       );
       await registerPos(app, database.db, env, storage);

@@ -473,36 +473,36 @@ small.admin-muted {
 .product-editor-dialog h2 {
   margin: 0;
 }
-.product-content-translation {
+.bilingual-content {
   margin-block: 4px;
   padding-block: 12px;
   border-top: 1px solid var(--line);
 }
-.product-content-language {
+.bilingual-content-language {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 16px;
 }
-.product-content-language button {
+.bilingual-content-language button {
   justify-self: start;
 }
-.product-content-translation [data-generation-status]:empty {
+.bilingual-content [data-generation-status]:empty {
   display: none;
 }
-.product-content-version {
+.bilingual-content-version {
   margin-block: 10px 0;
 }
-.product-content-version > summary {
+.bilingual-content-version > summary {
   cursor: pointer;
   font-weight: 600;
 }
-.product-content-fields {
+.bilingual-content-fields {
   display: grid;
   gap: 12px;
 }
 @media (max-width: 480px) {
-  .product-content-language {
+  .bilingual-content-language {
     display: grid;
   }
 }

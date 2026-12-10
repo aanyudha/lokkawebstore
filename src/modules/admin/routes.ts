@@ -30,11 +30,36 @@ import { registerHomepageAdmin } from './homepage-routes.js';
 import type { HomepageHero } from '../storefront/hero.js';
 import { registerEventAdmin } from './event-routes.js';
 import type { StorefrontEvents } from '../storefront/events.js';
-import type { ProductTranslationGenerator } from '../catalog/product-translation-generator.js';
-import { productContentFields } from '../catalog/product-content.js';
-import { registerProductTranslationRoute } from './product-translation-route.js';
+import type { ContentTranslationGenerator } from '../catalog/content-translation-generator.js';
+import {
+  categoryContentFields,
+  productContentFields,
+  type CategoryContent,
+} from '../catalog/product-content.js';
+import { registerContentTranslationRoutes } from './content-translation-routes.js';
 
 const body = (request: FastifyRequest) => (request.body ?? {}) as Form;
+type EditorContent = { [K in keyof CategoryContent]: string | null } & {
+  description?: string | null;
+};
+function translationEditorData(
+  base: EditorContent & { status: string },
+  translations: (EditorContent & { locale: string; updatedAt: Date })[],
+  fields: readonly (keyof EditorContent)[],
+) {
+  const text = (row: EditorContent) =>
+    Object.fromEntries(fields.map((field) => [field, row[field] ?? '']));
+  return {
+    translations: translations.map((row) => ({
+      locale: row.locale,
+      revision: row.updatedAt.toISOString(),
+      ...text(row),
+    })),
+    baseContent: text(base),
+    baseSlug: base.slug,
+    baseStatus: base.status,
+  };
+}
 export async function registerAdmin(
   app: FastifyInstance,
   db: Database['db'],
@@ -43,7 +68,7 @@ export async function registerAdmin(
   storage: CatalogImageStorage,
   hero: HomepageHero,
   events: StorefrontEvents,
-  translationGenerator?: ProductTranslationGenerator,
+  translationGenerator?: ContentTranslationGenerator,
 ) {
   const auth = createAuth(db);
   const operations = createCatalogOperations(db, storage);
@@ -240,6 +265,11 @@ export async function registerAdmin(
             categories: await catalog.categoryList(),
           }),
         );
+        registerContentTranslationRoutes(
+          protectedRoutes,
+          catalog,
+          translationGenerator,
+        );
         protectedRoutes.get('/categories/new', async (request, reply) =>
           page(request, reply, 'category-form', {
             categories: await catalog.categoryList(),
@@ -257,6 +287,11 @@ export async function registerAdmin(
             return page(request, reply, 'category-form', {
               categories,
               values: category,
+              ...translationEditorData(
+                category,
+                await catalog.categoryTranslationsList(category.id),
+                categoryContentFields,
+              ),
             });
           },
         );
@@ -269,10 +304,21 @@ export async function registerAdmin(
                 return reply.redirect('/admin/categories', 303);
               } catch (error) {
                 if (!(error instanceof FormError)) throw error;
+                const categories = await catalog.categoryList();
+                const previous = categories.find(
+                  (category) => category.id === request.params.id,
+                );
                 return page(request, reply.code(422), 'category-form', {
-                  categories: await catalog.categoryList(),
+                  categories,
                   values: { ...body(request), id: request.params.id },
                   error,
+                  ...(previous
+                    ? translationEditorData(
+                        previous,
+                        await catalog.categoryTranslationsList(previous.id),
+                        categoryContentFields,
+                      )
+                    : {}),
                 });
               }
             },
@@ -308,11 +354,6 @@ export async function registerAdmin(
             return renderProducts(r, reply.code(422), error);
           }
         });
-        registerProductTranslationRoute(
-          protectedRoutes,
-          catalog,
-          translationGenerator,
-        );
         protectedRoutes.get('/products/new', async (request, reply) =>
           page(request, reply, 'product-form', {
             categories: await catalog.categoryList(),
@@ -334,15 +375,6 @@ export async function registerAdmin(
           const product = await catalog.product(productId);
           const related = await catalog.relations([productId]);
           const { saved } = request.query as { saved?: unknown };
-          const translations = (
-            await catalog.productTranslationsList(productId)
-          ).map((row) => ({
-            locale: row.locale,
-            revision: row.updatedAt.toISOString(),
-            ...Object.fromEntries(
-              productContentFields.map((field) => [field, row[field] ?? '']),
-            ),
-          }));
           return page(request, reply, 'product-form', {
             categories: await catalog.categoryList(),
             values: values ?? product,
@@ -351,15 +383,11 @@ export async function registerAdmin(
             error,
             productError: values ? error : null,
             variantValues,
-            translations,
-            savedProductContent: Object.fromEntries(
-              productContentFields.map((field) => [
-                field,
-                product[field] ?? '',
-              ]),
+            ...translationEditorData(
+              product,
+              await catalog.productTranslationsList(productId),
+              productContentFields,
             ),
-            savedProductSlug: product.slug,
-            savedProductStatus: product.status,
             saved: request.method === 'GET' ? saved : undefined,
           });
         };

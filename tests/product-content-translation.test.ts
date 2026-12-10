@@ -1,8 +1,35 @@
 import { describe, expect, it, vi } from 'vitest';
 import { detectContentLanguage } from '../src/modules/catalog/product-content.js';
-import { createDeepLProductTranslationGenerator } from '../src/modules/catalog/product-translation-generator.js';
+import { createDeepLContentTranslationGenerator } from '../src/modules/catalog/content-translation-generator.js';
 
 describe('product content translation', () => {
+  it('sends a short category name for translation after a source is chosen', async () => {
+    expect(detectContentLanguage({ name: 'TOP' })).toBeUndefined();
+    expect(
+      detectContentLanguage({ shortDescription: 'Koleksi atasan LOKKA.' }),
+    ).toBe('id');
+    const transport = vi.fn<typeof fetch>(async () =>
+      Response.json({ translations: [{ text: 'Atasan' }] }),
+    );
+    const generator = createDeepLContentTranslationGenerator(
+      'fake-key',
+      transport,
+    );
+    const result = await generator.translateContent(
+      'en',
+      {
+        name: 'TOP',
+        shortDescription: '',
+        seoTitle: '',
+        seoDescription: '',
+      },
+      'category',
+    );
+    expect(result.name).toBe('Atasan');
+    expect(
+      JSON.parse(transport.mock.calls[0]![1]?.body as string).text,
+    ).toEqual(['TOP']);
+  });
   it('uses description evidence in both directions and leaves neutral names unclassified', () => {
     expect(detectContentLanguage({ name: 'Arunika' })).toBeUndefined();
     expect(
@@ -26,7 +53,7 @@ describe('product content translation', () => {
     const transport = vi.fn<typeof fetch>(async () =>
       Response.json({ translations: [{ text: 'A lightweight top.' }] }),
     );
-    const generator = createDeepLProductTranslationGenerator(
+    const generator = createDeepLContentTranslationGenerator(
       'fake-key:fx',
       transport,
     );
@@ -38,7 +65,7 @@ describe('product content translation', () => {
       shortDescription: 'Atasan dengan bahan ringan.',
     };
     await expect(
-      generator.translateProductContent('id', input),
+      generator.translateContent('id', input, 'product'),
     ).resolves.toEqual({
       ...input,
       shortDescription: 'A lightweight top.',
@@ -55,7 +82,7 @@ describe('product content translation', () => {
     });
     transport.mockResolvedValueOnce(Response.json({ translations: [] }));
     await expect(
-      generator.translateProductContent('en', input),
+      generator.translateContent('en', input, 'product'),
     ).rejects.toThrow('Invalid translation response.');
     expect(
       JSON.parse(transport.mock.calls[1]![1]?.body as string),
