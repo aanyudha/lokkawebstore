@@ -173,9 +173,9 @@ for (const publicOrigin of origins) {
         .locator('select[name="categoryId"]')
         .selectOption(category!.id);
       await page
-        .getByRole('button', { name: 'Save product', exact: true })
+        .getByRole('button', { name: 'Save product details', exact: true })
         .click();
-      await expect(page).toHaveURL(/\/products\/[^/]+\/edit$/);
+      await expect(page).toHaveURL(/\/products\/[^/]+\/edit\?saved=created$/);
       productId = new URL(page.url()).pathname.split('/')[3]!;
       const variant = page.locator('form.variant-form').last();
       for (const [field, value] of [
@@ -196,7 +196,7 @@ for (const publicOrigin of origins) {
       await productForm.locator('[name="name"]').fill('Origin QA item updated');
       await productForm.locator('[name="status"]').selectOption('active');
       await productForm
-        .getByRole('button', { name: 'Save product', exact: true })
+        .getByRole('button', { name: 'Save product details', exact: true })
         .click();
       await page.reload();
       await expect(page.locator('input[name="name"]').first()).toHaveValue(
@@ -204,13 +204,13 @@ for (const publicOrigin of origins) {
       );
       await productForm.locator('[name="status"]').selectOption('draft');
       await productForm
-        .getByRole('button', { name: 'Save product', exact: true })
+        .getByRole('button', { name: 'Save product details', exact: true })
         .click();
       await page.reload();
       await expect(productForm.locator('[name="status"]')).toHaveValue('draft');
       await productForm.locator('[name="status"]').selectOption('active');
       await productForm
-        .getByRole('button', { name: 'Save product', exact: true })
+        .getByRole('button', { name: 'Save product details', exact: true })
         .click();
       const [savedVariant] = await f.db
         .select()

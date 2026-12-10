@@ -1,6 +1,7 @@
 import './styles/admin.css';
 import './styles/investor-report.css';
 import './styles/event-campaign.css';
+import { protectProductEditor } from './product-editor.js';
 
 document.documentElement.dataset.assets = 'ready';
 const eventEditor = document.querySelector<HTMLFormElement>(
@@ -192,6 +193,11 @@ for (const state of document.querySelectorAll<HTMLSelectElement>(
     update();
   }
 }
+const productEditor = document.querySelector<HTMLElement>(
+  '[data-product-editor]',
+);
+if (productEditor) protectProductEditor(productEditor);
+
 for (const button of document.querySelectorAll<HTMLButtonElement>(
   '[data-print-report]',
 )) {

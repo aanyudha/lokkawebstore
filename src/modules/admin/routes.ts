@@ -324,6 +324,7 @@ export async function registerAdmin(
         ) => {
           const product = await catalog.product(productId);
           const related = await catalog.relations([productId]);
+          const { saved } = request.query as { saved?: unknown };
           return page(request, reply, 'product-form', {
             categories: await catalog.categoryList(),
             values: values ?? product,
@@ -332,6 +333,7 @@ export async function registerAdmin(
             error,
             productError: values ? error : null,
             variantValues,
+            saved: request.method === 'GET' ? saved : undefined,
           });
         };
         protectedRoutes.get<{ Params: { id: string } }>(
@@ -349,7 +351,7 @@ export async function registerAdmin(
                   request.params.id,
                 );
                 return reply.redirect(
-                  `/admin/products/${product.id}/edit`,
+                  `/admin/products/${product.id}/edit?saved=${request.params.id ? 'details' : 'created'}`,
                   303,
                 );
               } catch (error) {
@@ -395,7 +397,7 @@ export async function registerAdmin(
                   request.params.variantId,
                 );
                 return reply.redirect(
-                  `/admin/products/${request.params.id}/edit#variants`,
+                  `/admin/products/${request.params.id}/edit?saved=variant#variants`,
                   303,
                 );
               } catch (error) {
@@ -567,7 +569,7 @@ export async function registerAdmin(
                 throw new FormError('images', 'Select at least one image.');
               await catalog.addImages(request.params.id, inputs, altText);
               return reply.redirect(
-                `/admin/products/${request.params.id}/edit#images`,
+                `/admin/products/${request.params.id}/edit?saved=images#images`,
                 303,
               );
             } catch (error) {

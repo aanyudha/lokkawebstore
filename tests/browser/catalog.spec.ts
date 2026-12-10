@@ -210,7 +210,9 @@ test('desktop and mobile catalog, logo, login and admin forms', async ({
     const slugResponse = page.waitForResponse(
       (response) => response.request().method() === 'POST',
     );
-    await page.getByRole('button', { name: 'Save product' }).click();
+    await page
+      .getByRole('button', { name: 'Save product details', exact: true })
+      .click();
     expect((await slugResponse).status()).toBe(422);
     const slugInput = page.getByLabel('Slug', { exact: true });
     await expect(slugInput).toBeFocused();
@@ -236,7 +238,9 @@ test('desktop and mobile catalog, logo, login and admin forms', async ({
     const generatedResponse = page.waitForResponse(
       (response) => response.request().method() === 'POST',
     );
-    await page.getByRole('button', { name: 'Save product' }).click();
+    await page
+      .getByRole('button', { name: 'Save product details', exact: true })
+      .click();
     expect((await generatedResponse).status()).toBe(422);
     await expect(slugInput).toBeFocused();
     await expect(slugInput).toHaveValue('');

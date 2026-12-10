@@ -1,12 +1,21 @@
 <% const control = (name, help) => ({ id: 'product-' + name, message: productError?.field === name ? productError.message : null, help });
 const attrs = (name, help) => include("../partials/admin/field-attributes.ejs", {control: control(name, help), name});
-const inlineError = (name) => include("../partials/admin/field-error.ejs", {control: control(name)}); %>
-<div class="admin-content">
+const inlineError = (name) => include("../partials/admin/field-error.ejs", {control: control(name)});
+const notice = typeof saved === 'undefined' ? null : saved; %>
+<div class="admin-content product-editor" data-product-editor>
 
 <%- include('../partials/form-error.ejs') %>
+<section class="product-editor-section" aria-labelledby="product-details-heading">
+<h2 id="product-details-heading">Product Details</h2>
+<% if (notice === 'details' || notice === 'created') { %>
+<p class="admin-alert--success" role="status">Product details saved.</p>
+<% } %>
+<% if (notice === 'created') { %>
+<p class="admin-note">Add at least one variant, upload product images, and activate when ready.</p>
+<% } %>
 <p>Active enables operations; Webstore readiness is checked separately. Weight is optional for saving and POS.</p>
 <% for (const badge of readiness) { %><span class="readiness-badge"><%= badge %></span><% } %>
-<form method="post" action="/admin/products<%= values.id ? '/' + values.id : '' %>" class="form-stack admin-form-grid" <% if (productError) { %>aria-describedby="form-error"<% } %>>
+<form method="post" action="/admin/products<%= values.id ? '/' + values.id : '' %>" class="form-stack admin-form-grid" data-editor-form="details" data-editor-label="Product details" aria-labelledby="product-details-heading" <% if (productError) { %>aria-describedby="form-error"<% } %>>
 <input type="hidden" name="csrf" value="<%= csrf %>" />
 <div class="admin-field">
   <label for="product-name">Name</label>
@@ -68,7 +77,13 @@ const inlineError = (name) => include("../partials/admin/field-error.ejs", {cont
 <%= values.seoDescription || '' %></textarea>
   <%- inlineError("seoDescription") %>
 </div>
-<button>Save product</button>
+<div class="product-editor-actions">
+  <button>Save product details</button>
+  <small class="product-editor-dirty" data-editor-dirty hidden>Unsaved changes</small>
+  <p class="admin-note"><%= values.id
+    ? 'Saves product information only. Variants and images are managed separately below.'
+    : 'Save product details first. You can add variants and images afterward.' %></p>
+</div>
 </form>
 <% if (values.id) { %>
 <p><a href="/admin/products/<%= values.id %>/pricing">Product direct costs &amp; pricing analysis</a></p>
@@ -81,32 +96,42 @@ const inlineError = (name) => include("../partials/admin/field-error.ejs", {cont
 <input type="hidden" name="csrf" value="<%= csrf %>" />
 <button class="secondary">Archive product</button>
 </form>
-<section id="variants" class="admin-section">
-<h2>Variants</h2>
+</section>
+<section id="variants" class="product-editor-section" aria-labelledby="product-variants-heading">
+<h2 id="product-variants-heading">Variants</h2>
+<p>Each variant is saved separately.</p>
+<% if (notice === 'variant') { %><p class="admin-alert--success" role="status">Variant saved.</p><% } %>
 <% const submittedVariant = typeof variantValues !== "undefined" ? variantValues : null; %>
 <% for (const saved of variants) { const submitted = submittedVariant?.id === saved.id; %>
-<%- include('../partials/variant-form.ejs', { variant: submitted ? submittedVariant : saved, productId: values.id, variantError: submitted ? error : null }) %>
+<%- include('../partials/variant-form.ejs', { variant: submitted ? submittedVariant : saved, savedVariant: saved, productId: values.id, variantError: submitted ? error : null }) %>
 <% } %>
-<h3>New variant</h3>
 <% const newVariant = submittedVariant && !submittedVariant.id ? submittedVariant : null; %>
-<%- include('../partials/variant-form.ejs', { variant: newVariant || {}, productId: values.id, variantError: newVariant ? error : null }) %>
+<%- include('../partials/variant-form.ejs', { variant: newVariant || {}, savedVariant: null, productId: values.id, variantError: newVariant ? error : null }) %>
 </section>
-<section id="images" class="admin-section">
-<h2>Product images</h2>
+<section id="images" class="product-editor-section" aria-labelledby="product-images-heading">
+<h2 id="product-images-heading">Product Images</h2>
+<p>Choose images, then use Upload images. Saving product details does not upload selected files.</p>
+<% if (notice === 'images') { %><p class="admin-alert--success" role="status">Images uploaded.</p><% } %>
 <p>JPEG, PNG, WebP · Maximum 5 images per upload, 10 MB per image.</p>
-<form method="post" enctype="multipart/form-data" action="/admin/products/<%= values.id %>/images" class="form-stack">
+<form method="post" enctype="multipart/form-data" action="/admin/products/<%= values.id %>/images" class="form-stack product-editor-upload" data-editor-form="upload" data-editor-label="Product images" aria-labelledby="product-upload-heading">
+<h3 id="product-upload-heading">Upload images</h3>
 <input type="hidden" name="csrf" value="<%= csrf %>" />
 <label>Alt text<input name="altText" maxlength="300" />
 </label>
-<label>Image<input type="file" name="images" accept="image/jpeg,image/png,image/webp" multiple required />
+<label>Choose files<input type="file" name="images" accept="image/jpeg,image/png,image/webp" multiple required aria-describedby="product-image-selection" data-editor-focus />
 </label>
-<button>Upload images</button>
+<small id="product-image-selection" aria-live="polite"></small>
+<div class="product-editor-actions">
+  <button>Upload images</button>
+  <small class="product-editor-dirty" data-editor-dirty hidden>Unsaved changes</small>
+</div>
 </form>
 <div class="media-grid">
-<% for (const image of images) { %>
+<% for (const [index, image] of images.entries()) { %>
 <article>
 <img src="/admin/products/<%= values.id %>/images/<%= image.id %>/preview" width="<%= image.width %>" height="<%= image.height %>" alt="<%= image.altText || values.name %>" loading="lazy" />
-<form method="post" action="/admin/products/<%= values.id %>/images/<%= image.id %>" class="form-stack">
+<form method="post" action="/admin/products/<%= values.id %>/images/<%= image.id %>" class="form-stack" data-editor-form="image" data-editor-label="Image <%= index + 1 %> details" aria-labelledby="image-<%= image.id %>-heading">
+<h3 id="image-<%= image.id %>-heading">Image <%= index + 1 %> details</h3>
 <input type="hidden" name="csrf" value="<%= csrf %>" />
 <label>Alt text<input name="altText" maxlength="300" value="<%= image.altText || '' %>" />
 </label>
@@ -114,7 +139,10 @@ const inlineError = (name) => include("../partials/admin/field-error.ejs", {cont
 </label>
 <label class="check-label">
 <input type="checkbox" name="isPrimary" <%= image.isPrimary ? 'checked' : '' %> /> Primary image</label>
-<button>Save image</button>
+<div class="product-editor-actions">
+  <button>Save image</button>
+  <small class="product-editor-dirty" data-editor-dirty hidden>Unsaved changes</small>
+</div>
 </form>
 <form method="post" action="/admin/products/<%= values.id %>/images/<%= image.id %>/delete">
 <input type="hidden" name="csrf" value="<%= csrf %>" />
@@ -125,6 +153,15 @@ const inlineError = (name) => include("../partials/admin/field-error.ejs", {cont
 </div>
 </section>
 <% } else { %>
-<p>Save product details, then add variants and images.</p>
+</section>
 <% } %>
+<dialog class="product-editor-dialog" aria-modal="true" aria-labelledby="editor-warning-title" aria-describedby="editor-warning-message" data-editor-dialog>
+  <h2 id="editor-warning-title">Unsaved changes</h2>
+  <p id="editor-warning-message"></p>
+  <div class="product-editor-review" data-editor-review></div>
+  <div class="product-editor-actions">
+    <button type="button" class="secondary" data-editor-discard>Continue and discard</button>
+    <button type="button" class="secondary" data-editor-cancel>Cancel</button>
+  </div>
+</dialog>
 </div>

@@ -6,7 +6,11 @@ const inlineError = (name) => include("admin/field-error.ejs", {control: control
 const knownStock = variant.stockKnown !== false && variant.stockKnown !== 'false';
 const stockValue = variantError?.field === 'stockQuantity' || knownStock ? variant.stockQuantity ?? (variantError ? '' : 0) : '';
 const weightValue = variantError ? variant.weightGrams ?? '' : variant.weightGrams || ''; %>
-<form method="post" action="/admin/products/<%= productId %>/variants<%= variant.id ? '/' + variant.id : '' %>" class="variant-form" <% if (variantError) { %>aria-describedby="form-error"<% } %>>
+<form method="post" action="/admin/products/<%= productId %>/variants<%= variant.id ? '/' + variant.id : '' %>" class="variant-form<%= savedVariant ? '' : ' variant-form-new' %>" data-editor-form="variant" data-editor-label="<%= savedVariant ? 'Variant · ' + savedVariant.name + ' (' + savedVariant.sku + ')' : 'New variant' %>" aria-labelledby="<%= prefix %>heading" <% if (variantError) { %>aria-describedby="form-error"<% } %>>
+<header class="product-variant-heading">
+  <h3 id="<%= prefix %>heading"><%= savedVariant ? 'Variant · ' + savedVariant.name : 'Add variant' %></h3>
+  <% if (savedVariant) { %><p>SKU <%= savedVariant.sku %></p><% } %>
+</header>
 <input type="hidden" name="csrf" value="<%= csrf %>" />
 <div class="admin-field">
   <label for="<%= prefix %>name">Variant name</label>
@@ -65,7 +69,8 @@ const weightValue = variantError ? variant.weightGrams ?? '' : variant.weightGra
   <input <%- attrs("sortOrder") %> type="number" min="0" required value="<%= variant.sortOrder ?? 0 %>" />
   <%- inlineError("sortOrder") %>
 </div>
-<button>
-<%= variant.id ? 'Save variant' : 'Add variant' %>
-</button>
+<div class="product-editor-actions">
+  <button><%= variant.id ? 'Save variant' : 'Add variant' %></button>
+  <small class="product-editor-dirty" data-editor-dirty hidden>Unsaved changes</small>
+</div>
 </form>

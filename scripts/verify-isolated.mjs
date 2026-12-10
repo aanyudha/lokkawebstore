@@ -93,6 +93,7 @@ const modes = {
         '--',
         'tests/browser/catalog.spec.ts',
         'tests/browser/catalog-operations.spec.ts',
+        'tests/browser/product-editor.spec.ts',
         'tests/browser/storefront-events.spec.ts',
       ],
     ],
