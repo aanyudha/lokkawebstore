@@ -50,6 +50,7 @@ test('translates categories in both directions and publishes only reviewed conte
   const input = (name: string) => form.getByLabel(name, { exact: true });
   const save = form.getByRole('button', { name: 'Save category' });
   const draft = form.locator('[data-content-version]');
+  const target = (label: string) => draft.getByLabel(new RegExp(`: ${label}$`));
   const confirmation = page.getByRole('dialog', {
     name: 'Regenerate translation?',
   });
@@ -98,15 +99,43 @@ test('translates categories in both directions and publishes only reviewed conte
     await input('Status').selectOption('active');
     await input('Sort order').fill('7');
     await expect(form.getByText('Detected: Bahasa Indonesia')).toBeVisible();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.route(
+      `**${generateRoute}`,
+      async (route) => {
+        await route.fulfill({
+          status: 503,
+          json: { message: 'Automatic translation is unavailable.' },
+        });
+      },
+      { times: 1 },
+    );
+    const generateEnglish = form.getByRole('button', {
+      name: 'Generate English',
+      exact: true,
+    });
+    await generateEnglish.click();
+    const helper = form.getByText(
+      'Automatic translation unavailable · Manual editing is still available.',
+    );
+    await expect(helper).toBeVisible();
+    await expect(helper).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    expect((await generateEnglish.boundingBox())!.height).toBeLessThan(
+      (await save.boundingBox())!.height,
+    );
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.screenshot({
+      path: testInfo.outputPath('category-translation-unavailable-390x844.png'),
+      fullPage: true,
+    });
     await form
       .getByRole('button', { name: 'Generate English', exact: true })
       .click();
-    await expect(draft.locator('summary')).toHaveText(
-      'English version · Generated',
-    );
-    await expect(input('Translated name')).toHaveValue('Tops');
-    await expect(input('Translated slug')).toHaveValue('tops');
-    await expect(input('Translated full description')).toHaveCount(0);
+    await expect(draft.locator('[data-version-title]')).toHaveText('English');
+    await expect(draft.locator('[data-version-state]')).toHaveText('Unsaved');
+    await expect(target('Name')).toHaveValue('Tops');
+    await expect(target('Slug')).toHaveValue('tops');
+    await expect(target('Full description')).toHaveCount(0);
     await expect(form.getByText('Unsaved changes')).toBeVisible();
     expect(await catalog.categoryList()).toEqual(before);
     expect(calls[0]).toEqual({
@@ -120,17 +149,18 @@ test('translates categories in both directions and publishes only reviewed conte
     });
     await page.evaluate(() => setTimeout(() => location.reload(), 0));
     await native;
-    await expect(input('Translated slug')).toHaveValue('tops');
-    await input('Translated short description').fill('Owner reviewed tops.');
+    await expect(target('Slug')).toHaveValue('tops');
+    await target('Short description').fill('Owner reviewed tops.');
     for (const [width, height] of [
       [390, 844],
+      [768, 1024],
       [1440, 900],
     ] as const) {
       await page.setViewportSize({ width, height });
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth),
       ).toBe(width);
-      await expect(input('Translated name')).toBeVisible();
+      await expect(target('Name')).toBeVisible();
       await page.evaluate(() => window.scrollTo(0, 0));
       await page.screenshot({
         path: testInfo.outputPath(
@@ -216,16 +246,26 @@ test('translates categories in both directions and publishes only reviewed conte
     ).toBeDisabled();
     await input('Source language').selectOption('en');
     await expect(form.getByText('Unsaved changes')).toBeHidden();
-    await form.getByRole('button', { name: 'Generate Indonesian' }).click();
+    const summary = draft.locator('summary');
+    await expect(
+      summary.getByText('Bahasa Indonesia', { exact: true }),
+    ).toBeVisible();
+    await expect(summary.getByText('Saved', { exact: true })).toBeVisible();
+    await expect(summary.getByText('Edit', { exact: true })).toBeVisible();
+    await summary.press('Enter');
+    await expect(summary.getByText('Collapse', { exact: true })).toBeVisible();
+    await summary.press('Space');
+    await expect(draft).not.toHaveAttribute('open', '');
+    await summary.press('Enter');
+    await draft.getByRole('button', { name: 'Regenerate Indonesian' }).click();
     await expect(confirmation).toContainText(
       'Regeneration keeps the existing public category URL.',
     );
     await confirmation.getByRole('button', { name: 'Cancel' }).click();
     expect(calls).toHaveLength(1);
-    await draft.locator('summary').click();
-    await expect(input('Translated name')).toHaveValue('TOP');
+    await expect(target('Name')).toHaveValue('TOP');
     fail = true;
-    await form.getByRole('button', { name: 'Generate Indonesian' }).click();
+    await draft.getByRole('button', { name: 'Regenerate Indonesian' }).click();
     await confirmation
       .getByRole('button', { name: 'Regenerate Indonesian' })
       .click();
@@ -235,21 +275,21 @@ test('translates categories in both directions and publishes only reviewed conte
       ),
     ).toBeVisible();
     await expect(input('Name')).toHaveValue('TOP');
-    await expect(input('Translated name')).toHaveValue('TOP');
+    await expect(target('Name')).toHaveValue('TOP');
     fail = false;
-    await form.getByRole('button', { name: 'Generate Indonesian' }).click();
+    await draft.getByRole('button', { name: 'Regenerate Indonesian' }).click();
     await confirmation
       .getByRole('button', { name: 'Regenerate Indonesian' })
       .click();
-    await expect(input('Translated name')).toHaveValue('ATASAN');
-    await expect(input('Translated slug')).toHaveValue('top');
+    await expect(target('Name')).toHaveValue('ATASAN');
+    await expect(target('Slug')).toHaveValue('top');
     await expect(form.getByText('Unsaved changes')).toBeVisible();
     expect((await catalog.categoryTranslationFor(top.id, 'id'))?.name).toBe(
       'TOP',
     );
     expect(calls.at(-1)?.source).toBe('en');
 
-    await input('Translated slug').fill('reserved-category-slug');
+    await target('Slug').fill('reserved-category-slug');
     await input('Parent category').selectOption(parent.id);
     await input('Status').selectOption('hidden');
     await input('Sort order').fill('9');
@@ -259,12 +299,9 @@ test('translates categories in both directions and publishes only reviewed conte
       ),
     ).toBeVisible();
     await save.click();
-    await expect(input('Translated slug')).toHaveAttribute(
-      'aria-invalid',
-      'true',
-    );
-    await expect(input('Translated slug')).toBeFocused();
-    await expect(input('Translated name')).toHaveValue('ATASAN');
+    await expect(target('Slug')).toHaveAttribute('aria-invalid', 'true');
+    await expect(target('Slug')).toBeFocused();
+    await expect(target('Name')).toHaveValue('ATASAN');
     await expect(input('Parent category')).toHaveValue(parent.id);
     expect(await catalog.category(top.id)).toEqual(top);
     expect((await catalog.categoryTranslationFor(top.id, 'id'))?.name).toBe(
@@ -274,7 +311,7 @@ test('translates categories in both directions and publishes only reviewed conte
     await input('Parent category').selectOption('');
     await input('Status').selectOption('active');
     await input('Sort order').fill('3');
-    await input('Translated slug').fill('atasan');
+    await target('Slug').fill('atasan');
     await save.click();
     await expect(page).toHaveURL(url + base);
     expect(await catalog.category(top.id)).toMatchObject({

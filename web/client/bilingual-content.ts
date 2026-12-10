@@ -44,10 +44,19 @@ export function setupBilingualContent(editor: HTMLElement) {
     '[data-generate-content]',
   )!;
   const status = root.querySelector<HTMLElement>('[data-generation-status]')!;
+  const action = root.querySelector<HTMLElement>('.bilingual-content-action')!;
+  const languageControls = root.querySelector<HTMLElement>(
+    '.bilingual-content-language',
+  )!;
+  const regenerateSlot = root.querySelector<HTMLElement>(
+    '.bilingual-regenerate',
+  )!;
   const draft = root.querySelector<HTMLDetailsElement>(
     '[data-content-version]',
   )!;
   const heading = root.querySelector<HTMLElement>('[data-version-title]')!;
+  const summary = draft.querySelector('summary')!;
+  const versionState = root.querySelector<HTMLElement>('[data-version-state]')!;
   const versionNote = root.querySelector<HTMLElement>('[data-version-note]')!;
   const urlWarning = root.querySelector<HTMLElement>('[data-url-warning]')!;
   const approvedSource = root.querySelector<HTMLInputElement>(
@@ -129,8 +138,10 @@ export function setupBilingualContent(editor: HTMLElement) {
     const source = sourceLanguage();
     const target = source && otherContentLanguage(source);
     const savedTarget = target && savedFor(target);
-    const existingVersion =
-      savedTarget && fields.some((key) => savedTarget[key] !== initial[key]);
+    const hasDraft = !!approvedSource.value;
+    const regenerating = !!savedTarget || hasDraft;
+    const actionSlot = regenerating ? regenerateSlot : languageControls;
+    if (action.parentElement !== actionSlot) actionSlot.append(action);
     indicator.textContent = source
       ? select.value
         ? `Source: ${names[source]}`
@@ -140,17 +151,17 @@ export function setupBilingualContent(editor: HTMLElement) {
     generate.textContent = target
       ? running
         ? `Generating ${directions[target]}…`
-        : `${generated || existingVersion ? 'Regenerate' : 'Generate'} ${directions[target]}`
+        : `${regenerating ? 'Regenerate' : 'Generate'} ${directions[target]}`
       : 'Generate other language';
-    heading.textContent = target
-      ? `${names[target]} version${isCategory && generated ? ' · Generated' : savedTarget && !approvedSource.value ? ' · Edit' : ''}`
-      : 'Edit other language';
-    versionNote.textContent =
-      source && generated
-        ? `Generated from ${names[source]}. Review before saving.`
-        : source
-          ? `Source version: ${names[source]}. Use ${saveLabel} to apply changes.`
-          : '';
+    heading.textContent = target ? names[target] : 'Other language';
+    versionState.textContent = hasDraft
+      ? 'Unsaved'
+      : savedTarget
+        ? 'Saved'
+        : '';
+    versionNote.textContent = source
+      ? `${generated ? 'Generated from' : 'From'} ${names[source]} · ${saveLabel} to apply`
+      : '';
 
     if (!approvedSource.value && target !== displayed) {
       for (const field of targetFields)
@@ -161,7 +172,13 @@ export function setupBilingualContent(editor: HTMLElement) {
           : '';
     }
     displayed = target || undefined;
-    for (const field of targetFields) field.disabled = !target;
+    for (const field of targetFields) {
+      field.disabled = !target;
+      field.setAttribute(
+        'aria-label',
+        `${target ? names[target] : 'Other language'}: ${field.dataset.translationLabel}`,
+      );
+    }
     const published = root.dataset.savedStatus === 'active';
     const changedTargetSlug =
       !!approvedSource.value &&
@@ -277,9 +294,11 @@ export function setupBilingualContent(editor: HTMLElement) {
           message?: string;
         } | null;
         status.textContent =
-          [422, 503].includes(response.status) && result?.message
-            ? result.message
-            : failure;
+          response.status === 503
+            ? 'Automatic translation unavailable · Manual editing is still available.'
+            : response.status === 422 && result?.message
+              ? result.message
+              : failure;
         return;
       }
       const result: { content: EditorContent } = await response.json();
@@ -300,7 +319,7 @@ export function setupBilingualContent(editor: HTMLElement) {
       }
       generated = true;
       draft.open = true;
-      heading.focus();
+      summary.focus();
       form.dispatchEvent(new Event('input', { bubbles: true }));
     } catch {
       status.textContent = failure;

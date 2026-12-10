@@ -1,12 +1,13 @@
 <% const submittedSource = ['en', 'id'].includes(values.contentSource) ? values.contentSource : '';
 const label = kind === 'category' ? 'Category' : 'Product';
 const sourceId = kind + '-contentSource';
+const versionId = kind + '-language-version';
 const fields = [
-  ['name', 'Translated name', kind === 'category' ? 150 : 200], ['slug', 'Translated slug', 150],
-  ['shortDescription', 'Translated short description', 500, 3],
-  ['description', 'Translated full description', 20000, 7],
-  ['seoTitle', 'Translated SEO title', 150],
-  ['seoDescription', 'Translated SEO description', 320, 3],
+  ['name', 'Name', kind === 'category' ? 150 : 200], ['slug', 'Slug', 150],
+  ['shortDescription', 'Short description', 500, 2],
+  ['description', 'Full description', 20000, 6],
+  ['seoTitle', 'SEO Title', 150],
+  ['seoDescription', 'SEO Description', 320, 2],
 ].filter(([key]) => kind === 'product' || key !== 'description'); %>
 <div class="bilingual-content" data-content-translation="<%= kind %>"
   data-record-id="<%= values.id || '' %>"
@@ -26,16 +27,29 @@ const fields = [
       <%- include('field-error.ejs', {control: {id: sourceId, message: fieldError?.field === 'contentSource' ? fieldError.message : null}}) %>
       <small data-content-indicator aria-live="polite"></small>
     </div>
-    <button type="button" class="secondary" data-generate-content disabled>Generate other language</button>
+    <div class="bilingual-content-action">
+      <button type="button" class="secondary button-small" data-generate-content disabled>Generate other language</button>
+      <p class="bilingual-content-note" data-generation-status aria-live="polite"></p>
+    </div>
   </div>
-  <p class="admin-note" data-generation-status aria-live="polite"></p>
   <p class="admin-alert--warning" data-url-warning aria-live="polite" hidden></p>
   <input type="hidden" name="contentSource" value="<%= submittedSource %>" data-content-source data-track-dirty />
   <input type="hidden" name="sourceRevision" value="<%= values.sourceRevision || '' %>" />
   <input type="hidden" name="targetRevision" value="<%= values.targetRevision || '' %>" />
   <details class="bilingual-content-version" data-content-version <%= submittedSource ? 'open' : '' %>>
-    <summary data-version-title>Edit other language</summary>
-    <p class="admin-note" data-version-note></p>
+    <summary aria-labelledby="<%= versionId %>-title <%= versionId %>-action" aria-describedby="<%= versionId %>-state">
+      <span class="bilingual-version-heading">
+        <span id="<%= versionId %>-title" data-version-title>Other language</span>
+        <small id="<%= versionId %>-state" data-version-state></small>
+      </span>
+      <span id="<%= versionId %>-action" class="bilingual-disclosure-action">
+        <span class="bilingual-edit-label">Edit</span>
+        <span class="bilingual-collapse-label">Collapse</span>
+      </span>
+    </summary>
+    <div class="bilingual-content-body">
+    <p class="bilingual-content-note" data-version-note></p>
+    <div class="bilingual-regenerate"></div>
     <div class="admin-form-grid bilingual-content-fields">
       <% for (const [field, label, limit, rows] of fields) {
         const key = 'translation-' + field;
@@ -45,22 +59,23 @@ const fields = [
       <div class="admin-field">
         <label for="<%= control.id %>"><%= label %></label>
         <% if (rows) { %>
-          <textarea <%- include('field-attributes.ejs', { control, name: key }) %> rows="<%= rows %>" maxlength="<%= limit %>" data-translation-field="<%= field %>" <%= submittedSource ? '' : 'disabled' %>>
+          <textarea <%- include('field-attributes.ejs', { control, name: key }) %> rows="<%= rows %>" maxlength="<%= limit %>" data-translation-field="<%= field %>" data-translation-label="<%= label %>" aria-label="Other language: <%= label %>" <%= submittedSource ? '' : 'disabled' %>>
 <%= value %></textarea>
         <% } else { %>
-          <input <%- include('field-attributes.ejs', { control, name: key }) %> value="<%= value %>" maxlength="<%= limit %>" data-translation-field="<%= field %>" <%= submittedSource ? '' : 'disabled' %> />
+          <input <%- include('field-attributes.ejs', { control, name: key }) %> value="<%= value %>" maxlength="<%= limit %>" data-translation-field="<%= field %>" data-translation-label="<%= label %>" aria-label="Other language: <%= label %>" <%= submittedSource ? '' : 'disabled' %> />
         <% } %>
         <%- include('field-error.ejs', { control }) %>
       </div>
       <% } %>
+    </div>
     </div>
   </details>
 <dialog class="product-editor-dialog" aria-modal="true" aria-labelledby="<%= kind %>-regenerate-heading" data-regenerate-dialog>
   <h2 id="<%= kind %>-regenerate-heading">Regenerate translation?</h2>
   <p data-regenerate-message></p>
   <div class="product-editor-actions">
-    <button type="button" class="secondary" data-regenerate-cancel autofocus>Cancel</button>
-    <button type="button" data-regenerate-confirm>Regenerate</button>
+    <button type="button" class="bilingual-cancel button-small" data-regenerate-cancel autofocus>Cancel</button>
+    <button type="button" class="secondary button-small" data-regenerate-confirm>Regenerate</button>
   </div>
 </dialog>
 </div>

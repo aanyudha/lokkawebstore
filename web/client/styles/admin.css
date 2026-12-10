@@ -474,36 +474,146 @@ small.admin-muted {
   margin: 0;
 }
 .bilingual-content {
-  margin-block: 4px;
-  padding-block: 12px;
+  max-width: 640px;
+  min-width: 0;
+  padding-top: 12px;
   border-top: 1px solid var(--line);
 }
+.admin-ui .bilingual-content h3 {
+  margin: 0 0 8px;
+  font-size: 14px;
+}
 .bilingual-content-language {
+  display: grid;
+  grid-template-columns: minmax(0, 240px) minmax(0, 1fr);
+  align-items: start;
+  gap: 6px 12px;
+}
+.bilingual-content-language .admin-field {
+  gap: 3px;
+}
+.admin-ui .bilingual-content-language select {
+  min-height: 34px;
+  padding-block: 4px;
+  font-size: 13px;
+}
+.bilingual-content-language > .bilingual-content-action {
+  margin-top: 22px;
+}
+.bilingual-content-note,
+.bilingual-content [data-content-indicator] {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.bilingual-content-action .bilingual-content-note:not(:empty) {
+  margin-top: 4px;
+}
+.admin-ui details.bilingual-content-version {
+  margin: 10px 0 0;
+  padding: 0;
+  background: #faf7f3;
+}
+.admin-ui .bilingual-content-version > summary {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 8px 16px;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 44px;
+  padding: 8px 12px;
+  margin: 0;
+  list-style: none;
 }
-.bilingual-content-language button {
-  justify-self: start;
+.admin-ui .bilingual-content-version[open] > summary {
+  margin-bottom: 0;
 }
-.bilingual-content [data-generation-status]:empty {
+.bilingual-content-version > summary::-webkit-details-marker {
   display: none;
 }
-.bilingual-content-version {
-  margin-block: 10px 0;
+.bilingual-version-heading {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 8px;
 }
-.bilingual-content-version > summary {
-  cursor: pointer;
-  font-weight: 600;
+.bilingual-version-heading [data-version-title] {
+  color: var(--ink);
+  font-size: 11px;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+.bilingual-version-heading small,
+.bilingual-disclosure-action {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+.bilingual-disclosure-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.bilingual-disclosure-action::after {
+  width: 7px;
+  height: 7px;
+  margin-right: 2px;
+  border-right: 1px solid currentColor;
+  border-bottom: 1px solid currentColor;
+  content: '';
+  transform: rotate(45deg);
+}
+.bilingual-content-version[open] .bilingual-disclosure-action::after {
+  transform: rotate(225deg);
+}
+.bilingual-content-version[open] .bilingual-edit-label,
+.bilingual-content-version:not([open]) .bilingual-collapse-label {
+  display: none;
+}
+.bilingual-content-body {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px 12px;
+  border-top: 1px solid var(--line);
+}
+.bilingual-regenerate:empty {
+  display: none;
 }
 .bilingual-content-fields {
   display: grid;
-  gap: 12px;
+  gap: 8px 10px;
+}
+.admin-ui .bilingual-content-fields .admin-field {
+  gap: 2px;
+}
+.admin-ui .bilingual-content-fields :is(input, textarea) {
+  min-height: 34px;
+  padding: 5px 8px;
+}
+.admin-ui .bilingual-content .bilingual-content-fields textarea {
+  min-height: 56px;
+}
+.admin-ui
+  .bilingual-content
+  [data-regenerate-dialog]
+  .product-editor-actions
+  > button {
+  width: auto;
+}
+.admin-ui button.bilingual-cancel,
+.admin-ui button.bilingual-cancel:hover {
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 @media (max-width: 480px) {
   .bilingual-content-language {
-    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .bilingual-content-language > .bilingual-content-action {
+    margin-top: 0;
   }
 }
 .product-editor-review {

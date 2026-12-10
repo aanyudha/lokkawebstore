@@ -57,6 +57,8 @@ test('reviews both translation directions, protects existing content and saves a
   const input = (name: string) => details.getByLabel(name, { exact: true });
   const save = details.getByRole('button', { name: 'Save product details' });
   const section = details.locator('[data-content-version]');
+  const target = (label: string) =>
+    section.getByLabel(new RegExp(`: ${label}$`));
   const warning = page.getByRole('dialog', { name: 'Regenerate translation?' });
   const gen = '/admin/products/translation-draft';
   try {
@@ -128,16 +130,14 @@ test('reviews both translation directions, protects existing content and saves a
     await details
       .getByRole('button', { name: 'Generate English', exact: true })
       .click();
-    await expect(input('Translated slug')).toHaveValue('salaba-batik-top');
-    await expect(input('Translated name')).toHaveValue('Salaba Batik Top');
+    await expect(target('Slug')).toHaveValue('salaba-batik-top');
+    await expect(target('Name')).toHaveValue('Salaba Batik Top');
     await expect(section).toHaveAttribute('open', '');
     await expect(details.getByText('Unsaved changes')).toBeVisible();
     expect(await fixture.db.select().from(products)).toHaveLength(
       existingProducts.length,
     );
-    await input('Translated short description').fill(
-      'Owner reviewed description',
-    );
+    await target('Short description').fill('Owner reviewed description');
 
     for (const [width, height] of [
       [390, 844],
@@ -148,7 +148,7 @@ test('reviews both translation directions, protects existing content and saves a
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth),
       ).toBe(width);
-      await expect(input('Translated name')).toBeVisible();
+      await expect(target('Name')).toBeVisible();
       await page.screenshot({
         path: testInfo.outputPath(`product-translation-${width}x${height}.png`),
         fullPage: true,
@@ -203,16 +203,17 @@ test('reviews both translation directions, protects existing content and saves a
       status: 'draft',
     });
     await page.goto(url + editUrl.pathname);
-    await details.getByRole('button', { name: 'Regenerate English' }).click();
+    await expect(section.locator('[data-version-state]')).toHaveText('Saved');
+    await section.locator('summary').click();
+    await section.getByRole('button', { name: 'Regenerate English' }).click();
     await expect(warning).toBeVisible();
     await warning.getByRole('button', { name: 'Cancel' }).click();
     expect(calls).toBe(1);
-    await section.locator('summary').click();
-    await expect(input('Translated short description')).toHaveValue(
+    await expect(target('Short description')).toHaveValue(
       'Owner reviewed description',
     );
     fail = true;
-    await details.getByRole('button', { name: 'Regenerate English' }).click();
+    await section.getByRole('button', { name: 'Regenerate English' }).click();
     await warning
       .getByRole('button', { name: 'Regenerate', exact: true })
       .click();
@@ -222,18 +223,18 @@ test('reviews both translation directions, protects existing content and saves a
       ),
     ).toBeVisible();
     await expect(input('Name')).toHaveValue(name);
-    await expect(input('Translated name')).toHaveValue('Salaba Batik Top');
+    await expect(target('Name')).toHaveValue('Salaba Batik Top');
     fail = false;
-    await details.getByRole('button', { name: 'Regenerate English' }).click();
+    await section.getByRole('button', { name: 'Regenerate English' }).click();
     await warning
       .getByRole('button', { name: 'Regenerate', exact: true })
       .click();
-    await expect(input('Translated name')).toHaveValue('Salaba Top Revised');
-    await expect(input('Translated slug')).toHaveValue('salaba-batik-top');
+    await expect(target('Name')).toHaveValue('Salaba Top Revised');
+    await expect(target('Slug')).toHaveValue('salaba-batik-top');
     expect((await catalog.productTranslationFor(productId, 'en'))?.name).toBe(
       'Salaba Batik Top',
     );
-    await input('Translated slug').fill('reserved-translation');
+    await target('Slug').fill('reserved-translation');
     await input('SEO Title').fill('Owner reviewed SEO title');
     await expect(
       details.getByText(
@@ -241,16 +242,13 @@ test('reviews both translation directions, protects existing content and saves a
       ),
     ).toBeVisible();
     await save.click();
-    await expect(input('Translated slug')).toHaveAttribute(
-      'aria-invalid',
-      'true',
-    );
-    await expect(input('Translated name')).toHaveValue('Salaba Top Revised');
+    await expect(target('Slug')).toHaveAttribute('aria-invalid', 'true');
+    await expect(target('Name')).toHaveValue('Salaba Top Revised');
     expect((await catalog.productTranslationFor(productId, 'en'))?.slug).toBe(
       'salaba-batik-top',
     );
     expect((await catalog.product(productId)).seoTitle).toBeNull();
-    await input('Translated slug').fill('salaba-batik-top');
+    await target('Slug').fill('salaba-batik-top');
     await save.click();
     await expect(section).not.toHaveAttribute('open', '');
     expect(await catalog.relations([productId])).toEqual(before);
@@ -278,9 +276,9 @@ test('reviews both translation directions, protects existing content and saves a
     await input('Source language').selectOption('en');
     await input('Full description').fill('A relaxed top made with cotton.');
     await details.getByRole('button', { name: 'Generate Indonesian' }).click();
-    await expect(input('Translated name')).toHaveValue('Arunika');
-    await expect(input('Translated slug')).toHaveValue('arunika');
-    await expect(input('Translated full description')).toHaveValue(
+    await expect(target('Name')).toHaveValue('Arunika');
+    await expect(target('Slug')).toHaveValue('arunika');
+    await expect(target('Full description')).toHaveValue(
       'Atasan dengan bahan katun yang ringan.',
     );
     await save.click();
@@ -295,9 +293,7 @@ test('reviews both translation directions, protects existing content and saves a
     );
     const generations = calls;
     await section.locator('summary').click();
-    await input('Translated SEO description').fill(
-      'Deskripsi yang ditinjau oleh staf.',
-    );
+    await target('SEO Description').fill('Deskripsi yang ditinjau oleh staf.');
     await save.click();
     await expect(section).not.toHaveAttribute('open', '');
     expect(calls).toBe(generations);
@@ -306,7 +302,7 @@ test('reviews both translation directions, protects existing content and saves a
     ).toBe('Deskripsi yang ditinjau oleh staf.');
 
     await section.locator('summary').click();
-    await input('Translated SEO description').fill('Draf dari tab lama');
+    await target('SEO Description').fill('Draf dari tab lama');
     await catalog.saveProductTranslation(reverseId, 'id', {
       name: 'Arunika',
       slug: 'arunika',
@@ -316,9 +312,7 @@ test('reviews both translation directions, protects existing content and saves a
     await expect(page.locator('#form-error')).toContainText(
       'A saved translation changed',
     );
-    await expect(input('Translated SEO description')).toHaveValue(
-      'Draf dari tab lama',
-    );
+    await expect(target('SEO Description')).toHaveValue('Draf dari tab lama');
     expect(
       (await catalog.productTranslationFor(reverseId, 'id'))?.seoDescription,
     ).toBe('Perubahan dari tab lain.');
