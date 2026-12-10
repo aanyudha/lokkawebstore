@@ -1,11 +1,13 @@
 function formState(form: HTMLFormElement) {
   const values = [];
   for (const field of Array.from(form.elements)) {
-    if (field instanceof HTMLInputElement && field.type !== 'hidden') {
+    if (
+      field instanceof HTMLInputElement &&
+      field.type !== 'hidden' &&
+      field.type !== 'file'
+    ) {
       if (field.type === 'checkbox' || field.type === 'radio') {
         values.push(field.checked);
-      } else if (field.type === 'file') {
-        values.push(field.files?.length ?? 0);
       } else {
         values.push(field.value, field.validity.badInput);
       }
@@ -34,6 +36,7 @@ export function protectProductEditor(editor: HTMLElement) {
   const upload = editor.querySelector<HTMLInputElement>(
     'input[type="file"][data-editor-focus]',
   );
+  const uploadForm = upload?.form;
   const selection = editor.querySelector<HTMLElement>(
     '#product-image-selection',
   );
@@ -42,6 +45,8 @@ export function protectProductEditor(editor: HTMLElement) {
   );
   const baseline = new Map(forms.map((form) => [form, formState(form)]));
   const dirty = new Set<HTMLFormElement>();
+  // Files already present at page initialization belong to the clean baseline.
+  let userSelectedFiles = false;
   let pending: { form: HTMLFormElement; submitter: HTMLElement | null } | null =
     null;
   let approved: HTMLFormElement | null = null;
@@ -51,26 +56,38 @@ export function protectProductEditor(editor: HTMLElement) {
     event.returnValue = true;
   }
 
+  function selectedFileCount() {
+    return userSelectedFiles ? (upload?.files?.length ?? 0) : 0;
+  }
+
   function refresh(form: HTMLFormElement) {
-    const changed = baseline.get(form) !== formState(form);
+    const isUpload = form === uploadForm;
+    const count = isUpload ? selectedFileCount() : 0;
+    if (isUpload) {
+      if (!count) userSelectedFiles = false;
+      if (selection)
+        selection.textContent = count
+          ? `${count} ${count === 1 ? 'image' : 'images'} selected · Not uploaded yet`
+          : '';
+    }
+    const changed = count > 0 || baseline.get(form) !== formState(form);
     if (changed) dirty.add(form);
     else dirty.delete(form);
     form.querySelector<HTMLElement>('[data-editor-dirty]')!.hidden = !changed;
-    if (upload?.form === form && selection) {
-      const count = upload.files?.length ?? 0;
-      selection.textContent = count
-        ? `${count} ${count === 1 ? 'image' : 'images'} selected · Not uploaded yet`
-        : '';
-    }
     if (dirty.size) window.addEventListener('beforeunload', beforeUnload);
     else window.removeEventListener('beforeunload', beforeUnload);
   }
 
+  upload?.addEventListener('change', (event) => {
+    if (event.isTrusted) userSelectedFiles = !!upload.files?.length;
+  });
   for (const form of forms) {
     form.addEventListener('input', () => refresh(form));
     form.addEventListener('change', () => refresh(form));
     form.addEventListener('reset', () => queueMicrotask(() => refresh(form)));
   }
+  // On a history restore, the browser may populate files without a selection
+  // in this document. Refresh can clear a selection, but cannot create one.
   window.addEventListener('pageshow', () => forms.forEach(refresh));
 
   editor.addEventListener('submit', (event) => {
@@ -80,6 +97,7 @@ export function protectProductEditor(editor: HTMLElement) {
     forms.forEach(refresh);
     const otherForms = forms.filter((item) => item !== form && dirty.has(item));
     if (approved === form || !otherForms.length) {
+      userSelectedFiles = false;
       dirty.clear();
       window.removeEventListener('beforeunload', beforeUnload);
       return;
@@ -97,8 +115,8 @@ export function protectProductEditor(editor: HTMLElement) {
         'You have an unsaved variant. Saving product details will reload this page and discard those variant changes.';
     } else if (
       savingDetails &&
-      upload?.form === first &&
-      upload.files?.length
+      uploadForm === first &&
+      selectedFileCount() > 0
     ) {
       message.textContent =
         'You selected images that have not been uploaded yet. Upload them before saving product details, or continue and discard the selection.';

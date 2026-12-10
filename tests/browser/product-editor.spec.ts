@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
+import { mkdir } from 'node:fs/promises';
 import sharp from 'sharp';
 import { buildApp } from '../../src/app.js';
 import { readEnv } from '../../src/config/env.js';
@@ -94,6 +95,26 @@ test('product editor protects independent changes and keeps their save actions l
     const editUrl = `${url}/admin/products/${productId}/edit`;
 
     await expect(page.locator('[data-editor-dirty]:visible')).toHaveCount(0);
+    const selection = upload.locator('#product-image-selection');
+    await expect(selection).toBeEmpty();
+    // Model a restored FileList without a trusted file picker change.
+    await file.evaluate((input: HTMLInputElement) => {
+      const restored = new DataTransfer();
+      restored.items.add(new File(['restored'], 'restored.png'));
+      input.files = restored.files;
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+      window.dispatchEvent(
+        new PageTransitionEvent('pageshow', { persisted: true }),
+      );
+    });
+    await expect(file).toHaveValue(/restored\.png$/);
+    await expect(selection).toBeEmpty();
+    await expect(upload.locator('[data-editor-dirty]')).toBeHidden();
+    await saveDetails.click();
+    await expect(page).toHaveURL(editUrl + '?saved=details');
+    await expect(warning).toBeHidden();
+    expect(nativeDialogs).toEqual([]);
+
     const variantName = newVariant.getByLabel('Variant name');
     await variantName.fill('All Size');
     await newVariant.getByLabel('SKU', { exact: true }).fill('ARUNIKA-001');
@@ -120,16 +141,20 @@ test('product editor protects independent changes and keeps their save actions l
     await expect(variantName).toHaveValue('All Size');
     expect(posts).toHaveLength(beforeWarning);
 
-    const image = {
-      name: 'editor.png',
-      mimeType: 'image/png',
-      buffer: await sharp({
-        create: { width: 40, height: 60, channels: 3, background: '#d8d2c9' },
-      })
-        .png()
-        .toBuffer(),
-    };
+    await mkdir(testInfo.outputDir, { recursive: true });
+    const image = testInfo.outputPath('editor.png');
+    await sharp({
+      create: { width: 40, height: 60, channels: 3, background: '#d8d2c9' },
+    })
+      .png()
+      .toFile(image);
+    // Selecting a file by path uses Chromium's trusted file-input events.
     await file.setInputFiles(image);
+    await page.evaluate(() => {
+      window.dispatchEvent(
+        new PageTransitionEvent('pageshow', { persisted: true }),
+      );
+    });
     await expect(
       upload.getByText('1 image selected · Not uploaded yet'),
     ).toBeVisible();
@@ -140,7 +165,12 @@ test('product editor protects independent changes and keeps their save actions l
     await warning.getByRole('button', { name: 'Go to Product images' }).click();
     await expect(file).toBeFocused();
     await expect(file).toHaveValue(/editor\.png$/);
+    const uploadAltText = upload.getByLabel('Alt text');
+    await uploadAltText.fill('Pending alt text');
     await file.setInputFiles([]);
+    await expect(selection).toBeEmpty();
+    await expect(upload.locator('[data-editor-dirty]')).toBeVisible();
+    await uploadAltText.fill('');
     await expect(upload.locator('[data-editor-dirty]')).toBeHidden();
 
     dismissUnload = true;
