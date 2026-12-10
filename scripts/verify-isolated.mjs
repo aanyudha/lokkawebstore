@@ -73,6 +73,30 @@ const mode = process.argv[2];
 const e6 = mode === 'e6' || mode === 'e6-focused';
 const e5 = mode === 'e5' || e6;
 const modes = {
+  catalog: [
+    [
+      'npm',
+      [
+        'test',
+        '--',
+        '--maxWorkers=1',
+        'tests/catalog.test.ts',
+        'tests/catalog-operations.test.ts',
+        'tests/storefront-events.test.ts',
+      ],
+    ],
+    [
+      'npm',
+      [
+        'run',
+        'test:browser',
+        '--',
+        'tests/browser/catalog.spec.ts',
+        'tests/browser/catalog-operations.spec.ts',
+        'tests/browser/storefront-events.spec.ts',
+      ],
+    ],
+  ],
   events: [
     ['node', ['scripts/verify-payment-migrations.mjs']],
     [
@@ -250,7 +274,7 @@ const modes = {
 const commands = modes[e5 ? 'e4' : mode];
 if (!commands)
   throw new Error(
-    'Use focused, unit, production, browser, webbrowser, audit, customer-email, events, pre-order-focused, e4, e5, e6, e6-focused, e6-smoke, shipping or payment.',
+    'Use focused, unit, production, browser, webbrowser, audit, catalog, customer-email, events, pre-order-focused, e4, e5, e6, e6-focused, e6-smoke, shipping or payment.',
   );
 let created = false;
 const before = await fingerprint();

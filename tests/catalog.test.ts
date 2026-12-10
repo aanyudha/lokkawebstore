@@ -26,6 +26,7 @@ import {
   formatIdr,
   variantInput,
   slug,
+  databaseError,
 } from '../src/modules/catalog/validation.js';
 import type { FastifyInstance } from 'fastify';
 
@@ -174,6 +175,219 @@ afterAll(async () => {
   await app?.close();
   await fixture?.cleanup();
 }, 30000);
+describe('catalog unique validation', () => {
+  const productForm = { name: 'Arunika', slug: 'arunika', status: 'draft' };
+  const variantForm = {
+    name: 'Small',
+    sku: 'ARUNIKA-001',
+    price: '195000',
+    stockQuantity: '8',
+    status: 'active',
+  };
+  const slugMessage = 'Slug ini sudah digunakan. Gunakan slug lain.';
+  const skuMessage = 'SKU ini sudah digunakan. Gunakan SKU lain.';
+
+  it('maps explicit and generated slug collisions and permits unchanged slugs', async () => {
+    const first = await catalog.saveProduct(productForm);
+    const other = await catalog.saveProduct({
+      ...productForm,
+      slug: 'another-product',
+    });
+    productIds.push(first.id, other.id);
+
+    const category = await catalog.saveCategory({
+      name: 'Collision category',
+      status: 'active',
+      sortOrder: '0',
+    });
+    categoryIds.push(category.id);
+    const values = {
+      ...productForm,
+      name: 'Another product',
+      categoryId: category.id,
+      featured: 'on',
+      shortDescription: 'Short description',
+      description: 'Full description\nSecond line <sample>',
+      seoTitle: 'SEO title',
+      seoDescription: 'SEO description',
+    };
+    for (const url of ['/admin/products', `/admin/products/${other.id}`]) {
+      const response = await post(url, values);
+      expect(response.statusCode).toBe(422);
+      expect(response.body).toContain(slugMessage);
+      expect(response.body).toContain(
+        'aria-describedby="product-slug-error product-slug-help"',
+      );
+      expect(response.body).toContain(`value="${category.id}" selected`);
+      expect(response.body).toContain('Second line &lt;sample&gt;');
+      expect(response.body).not.toContain('products_slug_unique');
+    }
+    const generated = await post('/admin/products', {
+      ...productForm,
+      slug: '',
+    });
+    expect(generated.statusCode).toBe(422);
+    expect(generated.body).toContain(
+      'Slug &#39;arunika&#39; sudah digunakan. Gunakan slug lain.',
+    );
+    expect(generated.body).toContain(
+      'aria-describedby="product-slug-error product-slug-help"',
+    );
+    expect(
+      await database.db
+        .select()
+        .from(products)
+        .where(eq(products.slug, 'arunika')),
+    ).toEqual([first]);
+    expect(await catalog.product(other.id)).toEqual(other);
+    expect(
+      (await post(`/admin/products/${first.id}`, productForm)).statusCode,
+    ).toBe(303);
+  });
+
+  it('maps category and localized product slug collisions to slug', async () => {
+    const category = await catalog.saveCategory({
+      name: 'Category slug',
+      status: 'active',
+      sortOrder: '0',
+    });
+    categoryIds.push(category.id);
+    const categoryResponse = await post('/admin/categories', {
+      name: 'Conflicting category',
+      slug: category.slug,
+      status: 'active',
+      sortOrder: '0',
+    });
+    expect(categoryResponse.statusCode).toBe(422);
+    expect(categoryResponse.body).toContain(slugMessage);
+
+    const product = await catalog.saveProduct({
+      ...productForm,
+      slug: 'translation-base',
+    });
+    productIds.push(product.id);
+    await catalog.saveProductTranslation(product.id, 'en', {
+      name: 'Localized product',
+      slug: 'localized-product',
+    });
+    const response = await post('/admin/products', {
+      ...productForm,
+      slug: 'localized-product',
+    });
+    expect(response.statusCode).toBe(422);
+    expect(response.body).toContain(
+      'Slug ini sudah digunakan pada salah satu bahasa. Gunakan slug lain.',
+    );
+    expect(response.body).toContain('id="product-slug-error"');
+    expect(
+      await database.db
+        .select()
+        .from(products)
+        .where(eq(products.slug, 'localized-product')),
+    ).toEqual([]);
+  });
+
+  it('maps SKU conflicts to the submitted create or edit form and permits unchanged SKUs', async () => {
+    const parent = await catalog.saveProduct({
+      ...productForm,
+      slug: 'sku-parent',
+    });
+    productIds.push(parent.id);
+    const first = await catalog.saveVariant(parent.id, variantForm);
+    const other = await catalog.saveVariant(parent.id, {
+      ...variantForm,
+      sku: 'ARUNIKA-002',
+    });
+    const route = `/admin/products/${parent.id}/variants`;
+    const before = await catalog.relations([parent.id]);
+    for (const target of ['new', other.id]) {
+      const response = await post(
+        target === 'new' ? route : `${route}/${target}`,
+        {
+          ...variantForm,
+          name: 'Entered variant',
+          compareAtPrice: '250000',
+          weightGrams: '222',
+          unit: 'piece',
+          sortOrder: '5',
+        },
+      );
+      expect(response.statusCode).toBe(422);
+      expect(response.body).toContain(skuMessage);
+      expect(response.body).toContain(
+        `aria-describedby="variant-${target}-sku-error"`,
+      );
+      expect(response.body.match(/aria-invalid="true"/g)).toHaveLength(1);
+      expect(response.body).toContain('value="Entered variant"');
+      expect(response.body).not.toContain(slugMessage);
+      expect(response.body).not.toContain('product_variants_sku_unique');
+    }
+    expect(await catalog.product(parent.id)).toEqual(parent);
+    expect(await catalog.relations([parent.id])).toEqual(before);
+    expect((await post(`${route}/${first.id}`, variantForm)).statusCode).toBe(
+      303,
+    );
+  });
+
+  it('allows only one concurrent insert for each unique value', async () => {
+    const raceProduct = { ...productForm, slug: 'arunika-race' };
+    const productResponses = await Promise.all([
+      post('/admin/products', raceProduct),
+      post('/admin/products', raceProduct),
+    ]);
+    const persisted = await database.db
+      .select()
+      .from(products)
+      .where(eq(products.slug, raceProduct.slug));
+    productIds.push(...persisted.map(({ id }) => id));
+    expect(productResponses.map(({ statusCode }) => statusCode).sort()).toEqual(
+      [303, 422],
+    );
+    expect(
+      productResponses.find(({ statusCode }) => statusCode === 422)?.body,
+    ).toContain('id="product-slug-error"');
+    expect(persisted).toHaveLength(1);
+
+    const second = await catalog.saveProduct({
+      ...raceProduct,
+      slug: 'arunika-race-second',
+    });
+    productIds.push(second.id);
+    const parents = [persisted[0]!.id, second.id];
+    const variantResponses = await Promise.all(
+      parents.map((id) =>
+        post(`/admin/products/${id}/variants`, {
+          ...variantForm,
+          sku: 'RACE-001',
+        }),
+      ),
+    );
+    expect(variantResponses.map(({ statusCode }) => statusCode).sort()).toEqual(
+      [303, 422],
+    );
+    expect(
+      variantResponses.find(({ statusCode }) => statusCode === 422)?.body,
+    ).toContain('id="variant-new-sku-error"');
+    expect((await catalog.relations(parents)).variants).toHaveLength(1);
+  });
+
+  it('uses generic feedback and retains the cause for an unknown unique constraint', () => {
+    const pgError = Object.assign(new Error('database details'), {
+      code: '23505',
+      table: 'products',
+      constraint: 'products_pkey',
+    });
+    const error = new Error('wrapped query', { cause: pgError });
+    expect(() => databaseError(error)).toThrow(
+      expect.objectContaining({
+        field: '',
+        message: 'Nilai ini sudah digunakan. Periksa formulir lalu coba lagi.',
+        cause: error,
+      }),
+    );
+  });
+});
+
 describe('admin security', () => {
   it('sets Secure cookies in production', async () => {
     const production = await buildApp(

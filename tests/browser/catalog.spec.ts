@@ -189,6 +189,113 @@ test('desktop and mobile catalog, logo, login and admin forms', async ({
         });
       }
     }
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto(`${env.appUrl}/admin/products/new`);
+    const productValues = {
+      Name: 'Another product',
+      Slug: product.slug,
+      'Short description': 'Short submitted description',
+      'Full description':
+        '\nFull submitted description\nSecond line <sample>\n',
+      'SEO Title': 'Submitted SEO title',
+      'SEO Description': 'Submitted SEO description',
+    };
+    for (const [label, value] of Object.entries(productValues))
+      await page.getByLabel(label, { exact: true }).fill(value);
+    await page
+      .getByLabel('Category', { exact: true })
+      .selectOption(category.id);
+    await page.getByLabel('Status', { exact: true }).selectOption('archived');
+    await page.getByLabel("LOKKA's Choice", { exact: true }).check();
+    const slugResponse = page.waitForResponse(
+      (response) => response.request().method() === 'POST',
+    );
+    await page.getByRole('button', { name: 'Save product' }).click();
+    expect((await slugResponse).status()).toBe(422);
+    const slugInput = page.getByLabel('Slug', { exact: true });
+    await expect(slugInput).toBeFocused();
+    await expect(slugInput).toHaveAttribute('aria-invalid', 'true');
+    await expect(page.locator('#product-slug-error')).toHaveText(
+      'Slug ini sudah digunakan. Gunakan slug lain.',
+    );
+    await expect(page.getByRole('alert')).toContainText('Periksa formulir.');
+    for (const [label, value] of Object.entries(productValues))
+      await expect(page.getByLabel(label, { exact: true })).toHaveValue(value);
+    await expect(page.getByLabel('Category', { exact: true })).toHaveValue(
+      category.id,
+    );
+    await expect(page.getByLabel('Status', { exact: true })).toHaveValue(
+      'archived',
+    );
+    await expect(
+      page.getByLabel("LOKKA's Choice", { exact: true }),
+    ).toBeChecked();
+
+    await page.goto(`${env.appUrl}/admin/products/new`);
+    await page.getByLabel('Name', { exact: true }).fill(product.slug);
+    const generatedResponse = page.waitForResponse(
+      (response) => response.request().method() === 'POST',
+    );
+    await page.getByRole('button', { name: 'Save product' }).click();
+    expect((await generatedResponse).status()).toBe(422);
+    await expect(slugInput).toBeFocused();
+    await expect(slugInput).toHaveValue('');
+    await expect(page.locator('#product-slug-error')).toHaveText(
+      `Slug '${product.slug}' sudah digunakan. Gunakan slug lain.`,
+    );
+
+    const editPath = `/admin/products/${product.id}/edit`;
+    for (const editing of [false, true]) {
+      await page.goto(env.appUrl + editPath);
+      const form = editing
+        ? page.locator('.variant-form').filter({
+            has: page.locator(`input[name="sku"][value="L-${run}"]`),
+          })
+        : page.locator('.variant-form').filter({
+            has: page.getByRole('button', { name: 'Add variant' }),
+          });
+      const variantValues = {
+        'Variant name': 'Submitted variant',
+        SKU: `M-${run}`,
+        'Price (Rupiah)': '195000',
+        'Compare-at price': '250000',
+        'Weight (gram)': '225',
+        Unit: 'piece',
+        Stock: '6',
+        'Sort order': '3',
+      };
+      for (const [label, value] of Object.entries(variantValues))
+        await form.getByLabel(label, { exact: true }).fill(value);
+      await form.getByLabel('Status', { exact: true }).selectOption('active');
+      const formAction = await form.getAttribute('action');
+      const submittedForm = page.locator(`form[action="${formAction}"]`);
+      const skuResponse = page.waitForResponse(
+        (response) => response.request().method() === 'POST',
+      );
+      await form
+        .getByRole('button', { name: editing ? 'Save variant' : 'Add variant' })
+        .click();
+      expect((await skuResponse).status()).toBe(422);
+      const skuInput = submittedForm.getByLabel('SKU', { exact: true });
+      await expect(skuInput).toBeFocused();
+      await expect(skuInput).toBeInViewport();
+      await expect(skuInput).toHaveAttribute('aria-invalid', 'true');
+      await expect(submittedForm.locator('.field-error-message')).toHaveText(
+        'SKU ini sudah digunakan. Gunakan SKU lain.',
+      );
+      await expect(page.locator('[aria-invalid="true"]')).toHaveCount(1);
+      await expect(page.getByRole('alert')).not.toContainText('Slug');
+      for (const [label, value] of Object.entries(variantValues))
+        await expect(
+          submittedForm.getByLabel(label, { exact: true }),
+        ).toHaveValue(value);
+      await expect(
+        submittedForm.getByLabel('Status', { exact: true }),
+      ).toHaveValue('active');
+      await expect(submittedForm.getByLabel('Quantity status')).toHaveValue(
+        'true',
+      );
+    }
     expect(errors).toEqual([]);
     await page.getByRole('button', { name: 'Sign out', exact: true }).click();
     await expect(page).toHaveURL(`${env.appUrl}/admin/login`);

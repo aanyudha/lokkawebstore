@@ -1,30 +1,70 @@
-<% const knownStock = variant.stockKnown !== false && variant.stockKnown !== 'false'; %>
-<form method="post" action="/admin/products/<%= productId %>/variants<%= variant.id ? '/' + variant.id : '' %>" class="variant-form" aria-describedby="<%= error ? 'form-error' : '' %>">
+<% const prefix = "variant-" + (variant.id || "new") + "-";
+const weightHelp = prefix + "weight-help";
+const control = (name, help) => ({ id: prefix + name, message: variantError?.field === name ? variantError.message : null, help });
+const attrs = (name, help) => include("admin/field-attributes.ejs", {control: control(name, help), name});
+const inlineError = (name) => include("admin/field-error.ejs", {control: control(name)});
+const knownStock = variant.stockKnown !== false && variant.stockKnown !== 'false';
+const stockValue = variantError?.field === 'stockQuantity' || knownStock ? variant.stockQuantity ?? (variantError ? '' : 0) : '';
+const weightValue = variantError ? variant.weightGrams ?? '' : variant.weightGrams || ''; %>
+<form method="post" action="/admin/products/<%= productId %>/variants<%= variant.id ? '/' + variant.id : '' %>" class="variant-form" <% if (variantError) { %>aria-describedby="form-error"<% } %>>
 <input type="hidden" name="csrf" value="<%= csrf %>" />
-<label>Variant name<input name="name" required maxlength="150" value="<%= variant.name || '' %>" placeholder="Ivory / M" />
-</label>
-<label>SKU<input name="sku" required maxlength="80" value="<%= variant.sku || '' %>" />
-</label>
-<label>Price (Rupiah)<input name="price" inputmode="numeric" pattern="[0-9]*" value="<%= variant.price ?? '' %>" />
-</label>
-<label>Compare-at price<input name="compareAtPrice" inputmode="numeric" pattern="[0-9]*" value="<%= variant.compareAtPrice ?? '' %>" />
-</label>
-<label>Weight (gram)<input name="weightGrams" aria-label="Weight (gram)" aria-describedby="weight-help-<%= variant.id || 'new' %>" type="number" min="1" value="<%= variant.weightGrams && variant.weightGrams !== '0' ? variant.weightGrams : '' %>" />
-<small id="weight-help-<%= variant.id || 'new' %>">Optional. Leave blank if unconfirmed. Required for Webstore selling, never for POS.</small></label>
-<label>Unit<input name="unit" maxlength="30" value="<%= variant.unit ?? '' %>" /></label>
-<label>Quantity status<select name="stockKnown" data-stock-state><option value="true" <%= knownStock ? 'selected' : '' %>>Known quantity</option><option value="false" <%= !knownStock ? 'selected' : '' %>>Unspecified quantity</option></select></label>
-<label>Stock<input name="stockQuantity" type="number" min="0" data-stock-quantity value="<%= !knownStock ? '' : variant.stockQuantity ?? 0 %>" />
-</label>
-<label>Status<select name="status">
+<div class="admin-field">
+  <label for="<%= prefix %>name">Variant name</label>
+  <input <%- attrs("name") %> required maxlength="150" value="<%= variant.name || '' %>" placeholder="Ivory / M" />
+  <%- inlineError("name") %>
+</div>
+<div class="admin-field">
+  <label for="<%= prefix %>sku">SKU</label>
+  <input <%- attrs("sku") %> required maxlength="80" value="<%= variant.sku || '' %>" />
+  <%- inlineError("sku") %>
+</div>
+<div class="admin-field">
+  <label for="<%= prefix %>price">Price (Rupiah)</label>
+  <input <%- attrs("price") %> inputmode="numeric" pattern="[0-9]*" value="<%= variant.price ?? '' %>" />
+  <%- inlineError("price") %>
+</div>
+<div class="admin-field">
+  <label for="<%= prefix %>compareAtPrice">Compare-at price</label>
+  <input <%- attrs("compareAtPrice") %> inputmode="numeric" pattern="[0-9]*" value="<%= variant.compareAtPrice ?? '' %>" />
+  <%- inlineError("compareAtPrice") %>
+</div>
+<div class="admin-field">
+  <label for="<%= prefix %>weightGrams">Weight (gram)</label>
+  <input <%- attrs("weightGrams", weightHelp) %> type="number" min="1" value="<%= weightValue %>" />
+  <%- inlineError("weightGrams") %>
+  <small id="<%= weightHelp %>">Optional. Leave blank if unconfirmed. Required for Webstore selling, never for POS.</small>
+</div>
+<div class="admin-field">
+  <label for="<%= prefix %>unit">Unit</label>
+  <input <%- attrs("unit") %> maxlength="30" value="<%= variant.unit ?? '' %>" />
+  <%- inlineError("unit") %>
+</div>
+<div class="admin-field">
+  <label for="<%= prefix %>stockKnown">Quantity status</label>
+  <select <%- attrs("stockKnown") %> data-stock-state><option value="true" <%= knownStock ? 'selected' : '' %>>Known quantity</option><option value="false" <%= !knownStock ? 'selected' : '' %>>Unspecified quantity</option></select>
+  <%- inlineError("stockKnown") %>
+</div>
+<div class="admin-field">
+  <label for="<%= prefix %>stockQuantity">Stock</label>
+  <input <%- attrs("stockQuantity") %> type="number" min="0" data-stock-quantity value="<%= stockValue %>" />
+  <%- inlineError("stockQuantity") %>
+</div>
+<div class="admin-field">
+  <label for="<%= prefix %>status">Status</label>
+  <select <%- attrs("status") %>>
 <% for (const status of ['active', 'inactive']) { %>
 <option <%= (variant.status || 'inactive') === status ? 'selected' : '' %>>
 <%= status %>
 </option>
 <% } %>
 </select>
-</label>
-<label>Sort order<input name="sortOrder" type="number" min="0" required value="<%= variant.sortOrder ?? 0 %>" />
-</label>
+  <%- inlineError("status") %>
+</div>
+<div class="admin-field">
+  <label for="<%= prefix %>sortOrder">Sort order</label>
+  <input <%- attrs("sortOrder") %> type="number" min="0" required value="<%= variant.sortOrder ?? 0 %>" />
+  <%- inlineError("sortOrder") %>
+</div>
 <button>
 <%= variant.id ? 'Save variant' : 'Add variant' %>
 </button>

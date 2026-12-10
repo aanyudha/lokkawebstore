@@ -3,8 +3,9 @@ export class FormError extends Error {
   constructor(
     public field: string,
     message: string,
+    options?: ErrorOptions,
   ) {
-    super(message);
+    super(message, options);
   }
 }
 export type Form = Record<string, unknown>;
@@ -137,14 +138,55 @@ export function variantInput(form: Form, previousKnown = true) {
     status,
   };
 }
-export function databaseError(error: unknown): never {
+export function databaseError(error: unknown, generatedSlug?: string): never {
   let current = error;
   for (let i = 0; i < 3 && current instanceof Error; i++) {
-    if ('code' in current && current.code === '23505')
+    if ('code' in current && current.code === '23505') {
+      const table = 'table' in current ? current.table : undefined;
+      const constraint =
+        'constraint' in current ? current.constraint : undefined;
+      const cause = { cause: error };
+      // PostgreSQL reports these table and constraint names for the migrated schema.
+      if (table === 'products' && constraint === 'products_slug_unique')
+        throw new FormError(
+          'slug',
+          generatedSlug
+            ? `Slug '${generatedSlug}' sudah digunakan. Gunakan slug lain.`
+            : 'Slug ini sudah digunakan. Gunakan slug lain.',
+          cause,
+        );
+      if (
+        table === 'product_translations' &&
+        constraint === 'product_translations_locale_slug_idx'
+      )
+        throw new FormError(
+          'slug',
+          generatedSlug
+            ? `Slug '${generatedSlug}' sudah digunakan pada salah satu bahasa. Gunakan slug lain.`
+            : 'Slug ini sudah digunakan pada salah satu bahasa. Gunakan slug lain.',
+          cause,
+        );
+      if (
+        table === 'product_variants' &&
+        constraint === 'product_variants_sku_unique'
+      )
+        throw new FormError(
+          'sku',
+          'SKU ini sudah digunakan. Gunakan SKU lain.',
+          cause,
+        );
+      if (table === 'categories' && constraint === 'categories_slug_unique')
+        throw new FormError(
+          'slug',
+          'Slug ini sudah digunakan. Gunakan slug lain.',
+          cause,
+        );
       throw new FormError(
-        'slug',
-        'Slug atau SKU sudah digunakan. Gunakan nilai unik.',
+        '',
+        'Nilai ini sudah digunakan. Periksa formulir lalu coba lagi.',
+        cause,
       );
+    }
     current = current.cause;
   }
   throw error;

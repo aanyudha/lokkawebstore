@@ -232,7 +232,7 @@ test('publication uses first missing saved field and unknown field errors stay i
   });
   expect(fallback.statusCode).toBe(422);
   expect(fallback.body).toContain('Remove invalid characters.');
-  expect(fallback.body).not.toContain('data-event-error-link');
+  expect(fallback.body).not.toContain('data-field-error-link');
   expect(fallback.body).not.toContain('aria-invalid="true"');
 
   const draft = await f.events.save(

@@ -636,7 +636,10 @@ export function createCatalog(
           return row!;
         });
       } catch (error) {
-        return databaseError(error);
+        return databaseError(
+          error,
+          textField(form, 'slug', 150) ? undefined : values.slug,
+        );
       }
     },
     async archive(productId: string) {

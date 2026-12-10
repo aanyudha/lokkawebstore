@@ -587,10 +587,10 @@ small.admin-muted {
 .admin-ui .form-error strong {
   display: block;
 }
-.admin-ui .admin-form-grid > .event-field:not(:has(textarea)) {
+.admin-ui .admin-form-grid > .admin-field:not(:has(textarea)) {
   grid-column: auto;
 }
-.event-field {
+.admin-field {
   display: grid;
   align-content: start;
   gap: 4px;

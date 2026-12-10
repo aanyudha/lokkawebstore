@@ -1,0 +1,2 @@
+<% const descriptions = [control.message && control.id + '-error', control.help].filter(Boolean); %>
+id="<%= control.id %>" name="<%= name %>" <% if (control.message) { %>class="field-invalid" aria-invalid="true" data-field-error-target <% } %><% if (descriptions.length) { %>aria-describedby="<%= descriptions.join(' ') %>"<% } %>

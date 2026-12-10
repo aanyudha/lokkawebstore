@@ -311,6 +311,7 @@ export async function registerAdmin(
             variants: [],
             images: [],
             readiness: [],
+            productError: null,
           }),
         );
         const productPage = async (
@@ -329,6 +330,7 @@ export async function registerAdmin(
             ...related,
             readiness: readinessBadges(product, related.variants),
             error,
+            productError: values ? error : null,
             variantValues,
           });
         };
@@ -362,8 +364,9 @@ export async function registerAdmin(
                   );
                 return page(request, reply.code(422), 'product-form', {
                   categories: await catalog.categoryList(),
-                  values: body(request),
+                  values: { ...body(request), id: undefined },
                   error,
+                  productError: error,
                   variants: [],
                   images: [],
                   readiness: [],

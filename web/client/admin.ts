@@ -15,23 +15,23 @@ if (eventEditor) {
       edits.delete('csrf');
       for (const [name, value] of edits) formData.append(name, value);
     });
-  const invalid = document.querySelector<HTMLElement>(
-    '.event-editor [data-event-error-target]',
-  );
-  if (invalid) {
-    const reveal = () => {
-      invalid.closest('details')?.setAttribute('open', '');
-      invalid.focus({ preventScroll: true });
-      invalid.scrollIntoView({ behavior: 'instant', block: 'center' });
-    };
-    document
-      .querySelector('[data-event-error-link]')
-      ?.addEventListener('click', (event) => {
-        event.preventDefault();
-        reveal();
-      });
-    reveal();
-  }
+}
+const invalid = document.querySelector<HTMLElement>(
+  '[data-field-error-target]',
+);
+if (invalid) {
+  const reveal = () => {
+    invalid.closest('details')?.setAttribute('open', '');
+    invalid.focus({ preventScroll: true });
+    invalid.scrollIntoView({ behavior: 'instant', block: 'center' });
+  };
+  document
+    .querySelector('[data-field-error-link]')
+    ?.addEventListener('click', (event) => {
+      event.preventDefault();
+      reveal();
+    });
+  reveal();
 }
 const sidebar = document.querySelector<HTMLElement>('#admin-sidebar');
 const trigger = document.querySelector<HTMLButtonElement>(
@@ -186,7 +186,11 @@ for (const state of document.querySelectorAll<HTMLSelectElement>(
       quantity.required = true;
     }
   });
-  update();
+  if (quantity.hasAttribute('aria-invalid')) {
+    quantity.required = state.value === 'true';
+  } else {
+    update();
+  }
 }
 for (const button of document.querySelectorAll<HTMLButtonElement>(
   '[data-print-report]',

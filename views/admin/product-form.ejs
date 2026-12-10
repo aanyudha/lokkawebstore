@@ -1,48 +1,73 @@
-
+<% const control = (name, help) => ({ id: 'product-' + name, message: productError?.field === name ? productError.message : null, help });
+const attrs = (name, help) => include("../partials/admin/field-attributes.ejs", {control: control(name, help), name});
+const inlineError = (name) => include("../partials/admin/field-error.ejs", {control: control(name)}); %>
 <div class="admin-content">
 
 <%- include('../partials/form-error.ejs') %>
 <p>Active enables operations; Webstore readiness is checked separately. Weight is optional for saving and POS.</p>
 <% for (const badge of readiness) { %><span class="readiness-badge"><%= badge %></span><% } %>
-<form method="post" action="/admin/products<%= values.id ? '/' + values.id : '' %>" class="form-stack admin-form-grid" aria-describedby="<%= error ? 'form-error' : '' %>">
+<form method="post" action="/admin/products<%= values.id ? '/' + values.id : '' %>" class="form-stack admin-form-grid" <% if (productError) { %>aria-describedby="form-error"<% } %>>
 <input type="hidden" name="csrf" value="<%= csrf %>" />
-<label>Name<input name="name" required maxlength="200" value="<%= values.name || '' %>" />
-</label>
-<label>Slug<input name="slug" maxlength="150" value="<%= values.slug || '' %>" />
-<small>Automatic if empty; keep to preserve URL.</small>
-</label>
-<label>Category<select name="categoryId">
+<div class="admin-field">
+  <label for="product-name">Name</label>
+  <input <%- attrs("name") %> required maxlength="200" value="<%= values.name || '' %>" />
+  <%- inlineError("name") %>
+</div>
+<div class="admin-field">
+  <label for="product-slug">Slug</label>
+  <input <%- attrs("slug", "product-slug-help") %> maxlength="150" value="<%= values.slug || '' %>" />
+  <%- inlineError("slug") %>
+  <small id="product-slug-help">Automatic if empty; keep to preserve URL.</small>
+</div>
+<div class="admin-field">
+  <label for="product-categoryId">Category</label>
+  <select <%- attrs("categoryId") %>>
 <option value="">No category</option>
 <% for (const category of categories) { %>
 <option value="<%= category.id %>" <%= values.categoryId === category.id ? 'selected' : '' %>>
 <%= category.name %> (<%= category.status %>)</option>
 <% } %>
 </select>
-</label>
-<label>Status<select name="status">
+  <%- inlineError("categoryId") %>
+</div>
+<div class="admin-field">
+  <label for="product-status">Status</label>
+  <select <%- attrs("status") %>>
 <% for (const status of ['draft','active','archived']) { %>
 <option <%= values.status === status ? 'selected' : '' %>>
 <%= status %>
 </option>
 <% } %>
 </select>
-</label>
-<label class="check-label">
-<input type="checkbox" name="featured" <%= values.featured ? 'checked' : '' %> /> LOKKA's Choice</label>
-<label>Short description<textarea name="shortDescription" maxlength="500">
-<%= values.shortDescription || '' %>
-</textarea>
-</label>
-<label>Full description<textarea name="description" rows="8" maxlength="20000">
-<%= values.description || '' %>
-</textarea>
-</label>
-<label>SEO Title<input name="seoTitle" maxlength="150" value="<%= values.seoTitle || '' %>" />
-</label>
-<label>SEO Description<textarea name="seoDescription" maxlength="320">
-<%= values.seoDescription || '' %>
-</textarea>
-</label>
+  <%- inlineError("status") %>
+</div>
+<div class="admin-field">
+  <label for="product-featured" class="check-label"><input type="checkbox" <%- attrs("featured") %> <%= values.featured === true || values.featured === "on" ? "checked" : "" %> /> LOKKA's Choice</label>
+  <%- inlineError("featured") %>
+</div>
+<div class="admin-field">
+  <label for="product-shortDescription">Short description</label>
+  <textarea <%- attrs("shortDescription") %> maxlength="500">
+<%= values.shortDescription || '' %></textarea>
+  <%- inlineError("shortDescription") %>
+</div>
+<div class="admin-field">
+  <label for="product-description">Full description</label>
+  <textarea <%- attrs("description") %> rows="8" maxlength="20000">
+<%= values.description || '' %></textarea>
+  <%- inlineError("description") %>
+</div>
+<div class="admin-field">
+  <label for="product-seoTitle">SEO Title</label>
+  <input <%- attrs("seoTitle") %> maxlength="150" value="<%= values.seoTitle || '' %>" />
+  <%- inlineError("seoTitle") %>
+</div>
+<div class="admin-field">
+  <label for="product-seoDescription">SEO Description</label>
+  <textarea <%- attrs("seoDescription") %> maxlength="320">
+<%= values.seoDescription || '' %></textarea>
+  <%- inlineError("seoDescription") %>
+</div>
 <button>Save product</button>
 </form>
 <% if (values.id) { %>
@@ -58,11 +83,13 @@
 </form>
 <section id="variants" class="admin-section">
 <h2>Variants</h2>
-<% for (const saved of variants) { const variant = typeof variantValues !== 'undefined' && variantValues?.id === saved.id ? variantValues : saved; %>
-<%- include('../partials/variant-form.ejs', { variant, productId: values.id }) %>
+<% const submittedVariant = typeof variantValues !== "undefined" ? variantValues : null; %>
+<% for (const saved of variants) { const submitted = submittedVariant?.id === saved.id; %>
+<%- include('../partials/variant-form.ejs', { variant: submitted ? submittedVariant : saved, productId: values.id, variantError: submitted ? error : null }) %>
 <% } %>
 <h3>New variant</h3>
-<%- include('../partials/variant-form.ejs', { variant: typeof variantValues !== 'undefined' && !variantValues?.id ? variantValues || {} : {}, productId: values.id }) %>
+<% const newVariant = submittedVariant && !submittedVariant.id ? submittedVariant : null; %>
+<%- include('../partials/variant-form.ejs', { variant: newVariant || {}, productId: values.id, variantError: newVariant ? error : null }) %>
 </section>
 <section id="images" class="admin-section">
 <h2>Product images</h2>
