@@ -28,6 +28,57 @@
   color: var(--color-muted);
 }
 
+.catalog-page--collection .page-intro {
+  margin-bottom: var(--space-lg);
+}
+
+.collection-categories {
+  margin-bottom: var(--space-xl);
+  border-bottom: 1px solid var(--color-border);
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.collection-categories ul {
+  display: flex;
+  gap: clamp(1rem, 3vw, 2rem);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.collection-categories li {
+  flex: none;
+}
+
+.collection-categories a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: var(--space-xs);
+  border-bottom: 2px solid transparent;
+  color: var(--color-brand-light);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-decoration: none;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.collection-categories a:hover,
+.collection-categories a[aria-current='page'] {
+  color: var(--color-ink);
+}
+
+.collection-categories a[aria-current='page'] {
+  border-bottom-color: currentColor;
+}
+
+.collection-categories a:focus-visible {
+  outline-offset: -3px;
+}
+
 /* ──────────────────────────────────────────────
    PRODUCT GRID
    ────────────────────────────────────────────── */

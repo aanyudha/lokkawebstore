@@ -1,6 +1,7 @@
 <% const colLocale = locale || 'en'; %>
 <% const colT = typeof t === 'function' ? t : (k) => k; %>
-<main id="main" class="catalog-page">
+<% const categoryBase = colLocale === 'id' ? '/id/kategori/' : '/category/'; %>
+<main id="main" class="catalog-page catalog-page--collection">
   <header class="page-intro">
     <p class="eyebrow">LOKKA / <%= category ? category.name : colT('catalog.title') %></p>
     <h1><%= category ? category.name : colT('catalog.title') %></h1>
@@ -9,6 +10,15 @@
     <% } %>
     <p class="catalog-count"><%= colT('catalog.productsCount', { count: total }) %></p>
   </header>
+
+  <nav class="collection-categories" aria-label="<%= colT('catalog.categoriesLabel') %>">
+    <ul>
+      <li><a href="<%= collectionPath %>"<% if (!category) { %> aria-current="page"<% } %>><%= colT('catalog.all') %></a></li>
+      <% for (const root of categories.filter((item) => !item.parentId)) { %>
+        <li><a href="<%= categoryBase + root.slug %>"<% if (category?.id === root.id) { %> aria-current="page"<% } %>><%= root.name %></a></li>
+      <% } %>
+    </ul>
+  </nav>
 
   <% if (!rows.length) { %>
     <div class="empty-state">

@@ -26,6 +26,8 @@
   },
   "catalog": {
     "title": "Collection",
+    "all": "All",
+    "categoriesLabel": "Product categories",
     "empty": "The collection is being prepared. Check back soon to see the latest LOKKA pieces.",
     "productsCount": "{{count}} products",
     "productCount": "{{count}} product"
