@@ -1,4 +1,4 @@
-<form method="post" action="<%= paths.cart %>/review/addresses<%= addressId ? '/' + addressId : '' %>" class="form-stack">
+<form method="post" action="<%= paths.cart %>/review/addresses<%= addressId ? '/' + addressId : '' %>" class="form-stack checkout-address-form">
   <input type="hidden" name="csrf" value="<%= csrf %>" />
   <% const fields = [
     ['label', 80, '', false],
@@ -21,5 +21,5 @@
     </label>
   <% } %>
   <label class="check-label"><input type="checkbox" name="isDefault" <%= values.isDefault ? 'checked' : '' %> /> <%= t('shop.defaultAddress') %></label>
-  <button class="btn btn-secondary" type="submit"><%= t('shop.saveAddress') %></button>
+  <button class="btn btn-primary" type="submit"><%= t('shop.saveAddress') %></button>
 </form>

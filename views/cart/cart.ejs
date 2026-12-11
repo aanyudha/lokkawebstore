@@ -1,4 +1,4 @@
-<main id="main" class="catalog-page shop-page cart-page">
+<main id="main" class="catalog-page shop-page cart-page purchase-page">
   <h1><%= t('shop.cart') %></h1>
   <% if (error) { %><p class="account-error" role="alert"><%= t(error) %></p><% } %>
   <p class="cart-price-note"><%= t('shop.currentPrices') %></p>
@@ -9,39 +9,55 @@
       </svg>
       <h2 id="cart-empty-title"><%= t('shop.emptyTitle') %></h2>
       <p><%= t('shop.emptyDescription') %></p>
-      <a class="btn btn-primary" href="<%= paths.shopping %>"><%= t('shop.continueShopping') %></a>
+      <a class="purchase-text-action" href="<%= paths.shopping %>"><%= t('shop.continueShopping') %> <span aria-hidden="true">&rarr;</span></a>
     </section>
   <% } else { %>
-  <div class="shop-table-wrap" tabindex="0" role="region" aria-label="<%= t('shop.cart') %>">
-    <table class="shop-table">
-      <thead><tr><th scope="col"><%= t('shop.product') %></th><th scope="col"><%= t('shop.unitPrice') %></th><th scope="col"><%= t('shop.quantity') %></th><th scope="col"><%= t('shop.lineTotal') %></th><th scope="col"><%= t('shop.actions') %></th></tr></thead>
-      <tbody><% for (const row of items) { %>
-      <tr>
-        <th scope="row"><%= row.product.name %><br /><small><%= row.variant.name %> · SKU: <%= row.variant.sku %></small>
-          <% if (!row.available) { %><p role="status"><%= t(row.variant.weightGrams <= 0 ? 'shop.error.weight' : 'shop.unavailable') %> (<%= t('shop.stock') %>: <%= row.variant.stockKnown ? row.variant.stockQuantity : t('shop.unavailable') %>)</p><% } %>
-        </th>
-        <td><%= formatIdr(row.variant.price) %></td>
-        <td>
-          <form method="post" action="<%= paths.cart %>/items/<%= row.item.id %>/update">
-            <input type="hidden" name="csrf" value="<%= csrf %>" />
-            <label class="sr-only" for="qty-<%= row.item.id %>"><%= t('shop.quantity') %>: <%= row.product.name %> / <%= row.variant.name %></label>
-            <input id="qty-<%= row.item.id %>" name="quantity" type="number" min="1" max="<%= Math.max(row.variant.stockQuantity, 1) %>" value="<%= row.item.quantity %>" required />
-            <button class="btn btn-secondary" type="submit"><%= t('shop.update') %></button>
-          </form>
-        </td>
-        <td data-line-total><%= formatIdr(row.lineTotal) %></td>
-        <td><form method="post" action="<%= paths.cart %>/items/<%= row.item.id %>/remove">
-          <input type="hidden" name="csrf" value="<%= csrf %>" />
-          <button class="btn btn-secondary" type="submit"><%= t('shop.remove') %></button>
-        </form></td>
-      </tr><% } %></tbody>
+    <table class="purchase-items" role="table" aria-label="<%= t('shop.cart') %>">
+      <thead role="rowgroup">
+        <tr role="row">
+          <th scope="col" role="columnheader"><%= t('shop.product') %></th>
+          <th scope="col" role="columnheader"><%= t('shop.unitPrice') %></th>
+          <th scope="col" role="columnheader"><%= t('shop.quantity') %></th>
+          <th scope="col" role="columnheader"><%= t('shop.lineTotal') %></th>
+          <th scope="col" role="columnheader"><%= t('shop.actions') %></th>
+        </tr>
+      </thead>
+      <tbody role="rowgroup">
+        <% for (const row of items) { %>
+          <tr role="row">
+            <th scope="row" role="rowheader">
+              <%= row.product.name %><small><%= row.variant.name %> · SKU: <%= row.variant.sku %></small>
+              <% if (!row.available) { %><p role="status"><%= t(row.variant.weightGrams <= 0 ? 'shop.error.weight' : 'shop.unavailable') %> (<%= t('shop.stock') %>: <%= row.variant.stockKnown ? row.variant.stockQuantity : t('shop.unavailable') %>)</p><% } %>
+            </th>
+            <td role="cell"><span class="purchase-cell-label" aria-hidden="true"><%= t('shop.unitPrice') %></span><%= formatIdr(row.variant.price) %></td>
+            <td role="cell">
+              <span class="purchase-cell-label" aria-hidden="true"><%= t('shop.quantity') %></span>
+              <form class="cart-quantity" method="post" action="<%= paths.cart %>/items/<%= row.item.id %>/update">
+                <input type="hidden" name="csrf" value="<%= csrf %>" />
+                <label class="sr-only" for="qty-<%= row.item.id %>"><%= t('shop.quantity') %>: <%= row.product.name %> / <%= row.variant.name %></label>
+                <input id="qty-<%= row.item.id %>" name="quantity" type="number" min="1" max="<%= Math.max(row.variant.stockQuantity, 1) %>" value="<%= row.item.quantity %>" required />
+                <button class="btn btn-secondary" type="submit"><%= t('shop.update') %></button>
+              </form>
+            </td>
+            <td role="cell"><span class="purchase-cell-label" aria-hidden="true"><%= t('shop.lineTotal') %></span><strong data-line-total><%= formatIdr(row.lineTotal) %></strong></td>
+            <td role="cell">
+              <form method="post" action="<%= paths.cart %>/items/<%= row.item.id %>/remove">
+                <input type="hidden" name="csrf" value="<%= csrf %>" />
+                <button class="purchase-text-action" type="submit"><%= t('shop.remove') %></button>
+              </form>
+            </td>
+          </tr>
+        <% } %>
+      </tbody>
     </table>
-  </div>
-  <p class="detail-price" data-subtotal><%= t('shop.subtotal') %>: <%= formatIdr(subtotal) %></p>
-  <p><%= t('shop.noReservation') %></p>
-  <% if (canOrder) { %>
-    <a class="btn btn-primary" href="<%= paths.cart %>/review"><%= t('shop.checkout') %></a>
-  <% } else { %><p role="status"><%= t('shop.error.unavailable') %></p><% } %>
-  <div class="account-actions"><a href="<%= paths.shopping %>"><%= t('shop.continueShopping') %></a></div>
+    <section class="purchase-summary cart-summary" aria-labelledby="cart-summary-heading">
+      <h2 id="cart-summary-heading"><%= t('shop.orderSummary') %></h2>
+      <dl><dt><%= t('shop.subtotal') %></dt><dd data-subtotal><%= formatIdr(subtotal) %></dd></dl>
+      <p class="purchase-note"><%= t('shop.noReservation') %></p>
+      <% if (canOrder) { %>
+        <a class="btn btn-primary" href="<%= paths.cart %>/review"><%= t('shop.checkout') %></a>
+      <% } else { %><p role="status"><%= t('shop.error.unavailable') %></p><% } %>
+      <a class="purchase-text-action" href="<%= paths.shopping %>"><%= t('shop.continueShopping') %> <span aria-hidden="true">&rarr;</span></a>
+    </section>
   <% } %>
 </main>

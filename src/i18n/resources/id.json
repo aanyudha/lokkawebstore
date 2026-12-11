@@ -246,7 +246,10 @@
       "paymentUnavailable": "Pesanan ini belum dapat dibayar."
     },
     "checkout": "Selesaikan pesanan",
+    "backToCart": "Kembali ke keranjang",
+    "orderSummary": "Ringkasan pesanan",
     "shippingAddress": "Alamat pengiriman",
+    "addressIntro": "Tambahkan atau pilih alamat tujuan untuk pesanan LOKKA Anda.",
     "shippingMethod": "Metode pengiriman",
     "selectAddress": "Pilih alamat pengiriman",
     "shipmentWeight": "Berat kiriman",

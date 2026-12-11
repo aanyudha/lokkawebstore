@@ -246,7 +246,10 @@
       "paymentUnavailable": "This order is currently unavailable for payment."
     },
     "checkout": "Checkout",
+    "backToCart": "Back to cart",
+    "orderSummary": "Order summary",
     "shippingAddress": "Shipping address",
+    "addressIntro": "Add or select where your LOKKA order should be delivered.",
     "shippingMethod": "Shipping method",
     "selectAddress": "Select shipping address",
     "shipmentWeight": "Shipment weight",

@@ -1,48 +1,64 @@
-<main id="main" class="catalog-page shop-page">
+<main id="main" class="catalog-page shop-page purchase-page checkout-page<%= reviewed ? ' checkout-reviewed' : '' %>">
   <h1><%= t(reviewed ? 'shop.review' : 'shop.checkout') %></h1>
   <% if (error) { %><p class="account-error" role="alert"><%= t(error) %></p><% } %>
   <% if (reviewed) { %>
     <%- include('delivery.ejs', { delivery: reviewed.facts }) %>
-    <div class="shop-table-wrap" tabindex="0" role="region" aria-label="<%= t('shop.review') %>">
-      <table class="shop-table">
-        <thead><tr><th scope="col"><%= t('shop.product') %></th><th scope="col"><%= t('shop.quantity') %></th><th scope="col"><%= t('shop.unitPrice') %></th><th scope="col"><%= t('shop.lineTotal') %></th></tr></thead>
-        <tbody><% for (const row of reviewed.items) { %>
-          <tr><th scope="row"><%= row.product.name %><br /><small><%= row.variant.name %> · SKU: <%= row.variant.sku %></small></th>
-          <td><%= row.item.quantity %></td><td><%= formatIdr(row.variant.price) %></td><td><%= formatIdr(row.lineTotal) %></td></tr>
-        <% } %></tbody>
-      </table>
-    </div>
-    <%- include('totals.ejs', { totals: { ...reviewed.facts, subtotal: reviewed.subtotal } }) %>
-    <form method="post" action="<%= paths.cart %>/orders">
-      <input type="hidden" name="csrf" value="<%= csrf %>" />
-      <input type="hidden" name="revision" value="<%= reviewed.cart.revision %>" />
-      <input type="hidden" name="addressId" value="<%= selection.addressId %>" />
-      <input type="hidden" name="methodId" value="<%= selection.methodId %>" />
-      <input type="hidden" name="quote" value="<%= reviewed.token %>" />
-      <button class="btn btn-primary" type="submit"><%= t('shop.createOrder') %></button>
-    </form>
-    <p><a href="<%= paths.cart %>/review"><%= t('shop.changeDelivery') %></a></p>
+    <table class="purchase-items" role="table" aria-label="<%= t('shop.review') %>">
+      <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader"><%= t('shop.product') %></th><th scope="col" role="columnheader"><%= t('shop.quantity') %></th><th scope="col" role="columnheader"><%= t('shop.unitPrice') %></th><th scope="col" role="columnheader"><%= t('shop.lineTotal') %></th></tr></thead>
+      <tbody role="rowgroup"><% for (const row of reviewed.items) { %>
+        <tr role="row">
+          <th scope="row" role="rowheader"><%= row.product.name %><small><%= row.variant.name %> · SKU: <%= row.variant.sku %></small></th>
+          <td role="cell"><span class="purchase-cell-label" aria-hidden="true"><%= t('shop.quantity') %></span><%= row.item.quantity %></td>
+          <td role="cell"><span class="purchase-cell-label" aria-hidden="true"><%= t('shop.unitPrice') %></span><%= formatIdr(row.variant.price) %></td>
+          <td role="cell"><span class="purchase-cell-label" aria-hidden="true"><%= t('shop.lineTotal') %></span><strong><%= formatIdr(row.lineTotal) %></strong></td>
+        </tr>
+      <% } %></tbody>
+    </table>
+    <section class="purchase-summary" aria-labelledby="review-summary-heading">
+      <h2 id="review-summary-heading"><%= t('shop.orderSummary') %></h2>
+      <%- include('totals.ejs', { totals: { ...reviewed.facts, subtotal: reviewed.subtotal } }) %>
+      <form method="post" action="<%= paths.cart %>/orders">
+        <input type="hidden" name="csrf" value="<%= csrf %>" />
+        <input type="hidden" name="revision" value="<%= reviewed.cart.revision %>" />
+        <input type="hidden" name="addressId" value="<%= selection.addressId %>" />
+        <input type="hidden" name="methodId" value="<%= selection.methodId %>" />
+        <input type="hidden" name="quote" value="<%= reviewed.token %>" />
+        <button class="btn btn-primary" type="submit"><%= t('shop.createOrder') %></button>
+      </form>
+      <a class="purchase-text-action" href="<%= paths.cart %>/review"><%= t('shop.changeDelivery') %> <span aria-hidden="true">&rarr;</span></a>
+    </section>
   <% } else if (!items.length) { %>
     <p><%= t('shop.empty') %></p>
   <% } else if (!canOrder) { %>
     <p role="status"><%= t(items.some((row) => row.variant.weightGrams <= 0) ? 'shop.error.weight' : 'shop.error.unavailable') %></p>
   <% } else { %>
-    <section aria-labelledby="address-heading">
+    <section class="checkout-addresses" aria-labelledby="address-heading">
       <h2 id="address-heading"><%= t('shop.shippingAddress') %></h2>
+      <p class="purchase-note"><%= t('shop.addressIntro') %></p>
       <% for (const saved of addresses) { %>
-        <details <%= addressForm?.id === saved.id ? 'open' : '' %>>
-          <summary><%= t('shop.editAddress') %> · <%= saved.label || saved.recipientName %>, <%= saved.addressLine1 %></summary>
+        <details class="checkout-disclosure" <%= addressForm?.id === saved.id ? 'open' : '' %>>
+          <summary>
+            <span class="checkout-address-preview">
+              <% if (saved.label) { %><span class="checkout-address-label"><%= saved.label %></span><% } %>
+              <strong><%= saved.recipientName %></strong>
+              <span><%= saved.addressLine1 %><br /><%= saved.city %></span>
+            </span>
+            <span class="checkout-edit">
+              <%= t('shop.editAddress') %>
+              <span class="checkout-disclosure-icon" aria-hidden="true"></span>
+            </span>
+          </summary>
           <%- include('address-form.ejs', { addressId: saved.id, values: addressForm?.id === saved.id ? addressForm.values : saved }) %>
         </details>
       <% } %>
-      <details <%= !addresses.length || (addressForm && !addressForm.id) ? 'open' : '' %>>
-        <summary><%= t('shop.addAddress') %></summary>
+      <details class="checkout-disclosure" <%= !addresses.length || (addressForm && !addressForm.id) ? 'open' : '' %>>
+        <summary><%= t('shop.addAddress') %><span class="checkout-disclosure-icon" aria-hidden="true"></span></summary>
         <%- include('address-form.ejs', { addressId: null, values: addressForm && !addressForm.id ? addressForm.values : {} }) %>
       </details>
     </section>
     <% if (!error && addresses.length && !rateLookup && !methods.length) { %><p role="status"><%= t('shop.error.noShipping') %></p><% } %>
     <% if (!shippingRates && addresses.length && (rateLookup || methods.length)) { %>
-      <form method="post" action="<%= paths.cart %>/review<%= rateLookup ? '/rates' : '' %>" class="form-stack">
+      <form method="post" action="<%= paths.cart %>/review<%= rateLookup ? '/rates' : '' %>" class="form-stack checkout-selection">
         <input type="hidden" name="csrf" value="<%= csrf %>" />
         <div>
           <label for="checkout-address"><%= t('shop.selectAddress') %></label>
@@ -56,11 +72,11 @@
             <% for (const method of methods) { %><option value="<%= method.id %>" <%= selection.methodId === method.id ? 'selected' : '' %>><%= method.name %> · <%= formatIdr(method.amountRupiah) %><%= method.description ? ' · ' + method.description : '' %></option><% } %>
           </select>
         </div><% } %>
-        <button class="btn btn-primary" type="submit"><%= t(rateLookup ? 'shop.checkRates' : 'shop.review') %></button>
+        <button class="btn <%= rateLookup ? 'btn-secondary' : 'btn-primary' %>" type="submit"><%= t(rateLookup ? 'shop.checkRates' : 'shop.review') %></button>
       </form>
     <% } %>
     <% if (shippingRates) { %>
-      <form method="post" action="<%= paths.cart %>/review" class="form-stack">
+      <form method="post" action="<%= paths.cart %>/review" class="form-stack checkout-selection">
         <input type="hidden" name="csrf" value="<%= csrf %>" />
         <input type="hidden" name="addressId" value="<%= selection.addressId %>" />
         <label for="checkout-rate"><%= t('shop.shippingMethod') %></label>
@@ -69,8 +85,8 @@
         </select>
         <button class="btn btn-primary" type="submit"><%= t('shop.review') %></button>
       </form>
-      <p><a href="<%= paths.cart %>/review"><%= t('shop.changeDelivery') %></a></p>
+      <a class="purchase-text-action" href="<%= paths.cart %>/review"><%= t('shop.changeDelivery') %> <span aria-hidden="true">&rarr;</span></a>
     <% } %>
   <% } %>
-  <p><a href="<%= paths.cart %>"><%= t('shop.cart') %></a></p>
+  <div class="checkout-back"><a class="purchase-text-action" href="<%= paths.cart %>"><span aria-hidden="true">&larr;</span> <%= t('shop.backToCart') %></a></div>
 </main>

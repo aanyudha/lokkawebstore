@@ -2,7 +2,7 @@ import {
   FakeEmailProvider,
   submitBrowserCode,
 } from '../helpers/customer-email-fixture.js';
-import { test, expect } from '@playwright/test';
+import { test, expect, type Locator, type Page } from '@playwright/test';
 import { eq } from 'drizzle-orm';
 import { storefrontNavigationFixture } from '../helpers/storefront-navigation-fixture.js';
 import { buildApp } from '../../src/app.js';
@@ -23,6 +23,43 @@ import {
   sampleAddress,
 } from '../helpers/checkout-fixture.js';
 import { resolvePeriod } from '../../src/modules/finance/ledger.js';
+
+const purchaseViewports = [
+  { width: 320, height: 700 },
+  { width: 360, height: 800 },
+  { width: 390, height: 844 },
+  { width: 430, height: 932 },
+  { width: 768, height: 1024 },
+  { width: 1024, height: 768 },
+  { width: 1440, height: 900 },
+];
+
+async function checkPurchaseLayout(
+  page: Page,
+  state: string,
+  controls: Locator[],
+) {
+  for (const viewport of purchaseViewports) {
+    await page.setViewportSize(viewport);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBe(viewport.width);
+    for (const control of controls) {
+      await expect(control).toBeVisible();
+      const box = (await control.boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
+      expect(box.height).toBeGreaterThanOrEqual(44);
+    }
+    if ([390, 1440].includes(viewport.width)) {
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.screenshot({
+        path: `test-results/purchase-${state}-${viewport.width}.png`,
+        fullPage: true,
+      });
+    }
+  }
+}
 
 test('cart, delivery selection and review create an immutable unpaid order in EN and ID', async ({
   page,
@@ -125,17 +162,14 @@ test('cart, delivery selection and review create an immutable unpaid order in EN
       'First category',
       'Ready to Wear',
     ]);
+    await page.setViewportSize({ width: 320, height: 700 });
     await page.getByRole('spinbutton').fill('3');
     await page.getByRole('button', { name: 'Update', exact: true }).click();
-    await expect(page.locator('[data-subtotal]')).toHaveText(
-      'Subtotal: Rp2,385,000',
-    );
+    await expect(page.locator('[data-subtotal]')).toHaveText('Rp2,385,000');
     await expect(page.locator('[data-cart-count]')).toHaveText('3');
     await page.getByRole('spinbutton').fill('2');
     await page.getByRole('button', { name: 'Update', exact: true }).click();
-    await expect(page.locator('[data-subtotal]')).toHaveText(
-      'Subtotal: Rp1,590,000',
-    );
+    await expect(page.locator('[data-subtotal]')).toHaveText('Rp1,590,000');
     await page.getByRole('button', { name: 'Remove', exact: true }).click();
     await expect(
       page.getByRole('link', { name: 'Checkout', exact: true }),
@@ -168,27 +202,30 @@ test('cart, delivery selection and review create an immutable unpaid order in EN
     await page
       .getByRole('button', { name: 'Add to cart', exact: true })
       .click();
-    await page.screenshot({
-      path: 'test-results/e1-cart-desktop.png',
-      fullPage: true,
-    });
+    const checkout = page.getByRole('link', { name: 'Checkout', exact: true });
+    await checkPurchaseLayout(page, 'cart', [
+      page.getByRole('spinbutton'),
+      page.getByRole('button', { name: 'Update', exact: true }),
+      page.getByRole('button', { name: 'Remove', exact: true }),
+      checkout,
+    ]);
     await page.setViewportSize({ width: 390, height: 844 });
     const mobileCart = page.getByRole('link', { name: 'Cart 1', exact: true });
     await expect(mobileCart).toHaveAttribute('href', '/cart');
     await expect(mobileCart.locator('[data-cart-count]')).toBeVisible();
     await expect(mobileCart.locator('[data-cart-count]')).toHaveText('1');
-    await page.screenshot({
-      path: 'test-results/e1-cart-mobile.png',
-      fullPage: true,
-    });
-    expect(
-      await page.evaluate(
-        () => document.documentElement.scrollWidth <= window.innerWidth,
-      ),
-    ).toBe(true);
-    await page.setViewportSize({ width: 1280, height: 900 });
-    await page.getByRole('link', { name: 'Checkout', exact: true }).click();
+    await page
+      .locator('main')
+      .getByRole('link', { name: 'Continue shopping' })
+      .click();
+    await expect(page).toHaveURL(base + '/collections');
+    await page.goto(base + '/cart');
+    await checkout.click();
     await expect(page).toHaveURL(base + '/cart/review');
+    const backToCart = page.getByRole('link', { name: 'Back to cart' });
+    await backToCart.click();
+    await expect(page).toHaveURL(base + '/cart');
+    await checkout.click();
     await f.db
       .update(productVariants)
       .set({ weightGrams: 0, updatedAt: new Date() })
@@ -207,6 +244,22 @@ test('cart, delivery selection and review create an immutable unpaid order in EN
       .set({ price: 810000n, weightGrams: 300, updatedAt: new Date() })
       .where(eq(productVariants.id, f.variant.id));
     await page.reload();
+    const addAddress = page
+      .locator('summary')
+      .filter({ hasText: 'Add shipping address' });
+    const addForm = page.locator('details').filter({ has: addAddress });
+    const saveAddress = addForm.getByRole('button', {
+      name: 'Save address',
+      exact: true,
+    });
+    await expect(addForm).toHaveAttribute('open', '');
+    await addAddress.focus();
+    await page.keyboard.press('Enter');
+    await expect(addForm).not.toHaveAttribute('open', '');
+    await expect(saveAddress).toBeHidden();
+    await addAddress.press('Space');
+    await expect(addForm).toHaveAttribute('open', '');
+    await expect(saveAddress).toBeVisible();
     await page
       .getByLabel('Label (optional)', { exact: true })
       .fill(sampleAddress.label);
@@ -232,20 +285,45 @@ test('cart, delivery selection and review create an immutable unpaid order in EN
       .getByLabel('Postal code', { exact: true })
       .fill(sampleAddress.postalCode);
     await page.getByLabel('Use as default address', { exact: true }).check();
-    await page
-      .getByRole('button', { name: 'Save address', exact: true })
-      .click();
+    await checkPurchaseLayout(page, 'checkout-open', [
+      addAddress,
+      saveAddress,
+      backToCart,
+    ]);
+    await saveAddress.click();
     const addresses = createCustomerAddresses(f.db);
     const [address] = await addresses.list(f.customer.customer.id);
+    expect(address?.isDefault).toBe(true);
+    await expect(addForm).not.toHaveAttribute('open', '');
+    const reviewOrder = page.getByRole('button', {
+      name: 'Review order',
+      exact: true,
+    });
+    const editAddress = page
+      .locator('summary')
+      .filter({ hasText: 'Edit address' });
+    await checkPurchaseLayout(page, 'checkout-closed', [
+      addAddress,
+      editAddress,
+      reviewOrder,
+      backToCart,
+    ]);
+    await editAddress.click();
+    const editForm = page.locator('details').filter({ has: editAddress });
+    await editForm
+      .getByLabel('Label (optional)', { exact: true })
+      .fill('Home delivery');
+    await editForm
+      .getByRole('button', { name: 'Save address', exact: true })
+      .click();
+    await expect(editAddress).toContainText('Home delivery');
     await page
       .getByRole('combobox', { name: 'Select shipping address', exact: true })
       .selectOption(address!.id);
     await page
       .getByRole('combobox', { name: 'Shipping method', exact: true })
       .selectOption(method.id);
-    await page
-      .getByRole('button', { name: 'Review order', exact: true })
-      .click();
+    await reviewOrder.click();
     await expect(page.locator('[data-shipping-address]')).toContainText(
       sampleAddress.addressLine1,
     );
@@ -253,15 +331,19 @@ test('cart, delivery selection and review create an immutable unpaid order in EN
     await expect(page.locator('[data-shipment-weight]')).toContainText('300 g');
     await expect(page.locator('[data-shipping-amount]')).toHaveText('Rp22,000');
     await expect(page.locator('[data-grand-total]')).toHaveText('Rp832,000');
+    const placeOrder = page.getByRole('button', { name: 'Place order' });
+    const changeDelivery = page.getByRole('link', {
+      name: 'Change address or shipping method',
+    });
+    await checkPurchaseLayout(page, 'review', [
+      placeOrder,
+      changeDelivery,
+      backToCart,
+    ]);
+    await changeDelivery.click();
+    await expect(reviewOrder).toBeVisible();
+    await reviewOrder.click();
     await page.setViewportSize({ width: 390, height: 844 });
-    await expect(
-      page.getByRole('button', { name: 'Place order' }),
-    ).toBeVisible();
-    expect(
-      await page.evaluate(
-        () => document.documentElement.scrollWidth <= window.innerWidth,
-      ),
-    ).toBe(true);
     const period = resolvePeriod({
       period: 'custom',
       from: '2000-01-01',

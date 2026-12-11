@@ -341,10 +341,6 @@
   font-size: 0.875rem;
 }
 
-.cart-empty .btn {
-  margin-top: var(--space-sm);
-}
-
 .shop-table-wrap {
   overflow-x: auto;
   margin-block: 1.5rem;
